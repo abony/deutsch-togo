@@ -1,0 +1,733 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  CircleHelp,
+  ExternalLink,
+  LoaderCircle,
+  Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { GermanText, SpeakButton, WordVisual } from '../../components/WordToken'
+import { lookupWord, normalizeWordEntry, type WordEntry } from '../../lib/word-data'
+import { getLearningLevel } from '../../lib/builtin-learning'
+
+type DeckRecord = {
+  id: string
+  user_id: string
+  word: string
+  article?: string | null
+  plural?: string | null
+  meaning?: string | null
+  part_of_speech?: string | null
+  is_separable?: boolean | null
+  is_irregular?: boolean | null
+  example_sentence?: string | null
+  example_translation?: string | null
+  video_url?: string | null
+  svg_markup?: string | null
+  audio_url?: string | null
+  conjugations?: Record<string, string> | null
+  next_review_at: string
+  interval_days?: number | null
+  review_count?: number | null
+  target_level?: string | null
+}
+
+type StudyActivity = {
+  module: string
+  accuracy: number
+  created_at: string
+}
+
+type VocabularyPageProps = {
+  client: SupabaseClient
+  userId: string
+  targetLevel: string
+  onTargetLevelChange: (level: 'A1' | 'A2' | 'B1' | 'B2') => Promise<void>
+  onError: (message: string) => void
+  onActivity: (activity: StudyActivity) => void
+}
+
+type VocabularySessionState = { query: string; result: WordEntry | null }
+
+const suggestedWords: Record<string, string[]> = {
+  A1: ['anfangen', 'aufstehen', 'einkaufen', 'die Einladung', 'der Bahnhof', 'wichtig', 'freundlich', 'das Wetter', 'die Wohnung', 'zusammenarbeiten', 'bezahlen', 'der Termin', 'spazieren gehen', 'die Nachricht', 'brauchen'],
+  A2: ['vereinbaren', 'verabreden', 'erledigen', 'sich entschuldigen', 'die Gesundheit', 'die Umgebung', 'die Meinung', 'die Möglichkeit', 'sich entscheiden', 'die Nachricht', 'die Erfahrung', 'die Einladung', 'die Reise', 'beschreiben', 'die Entwicklung'],
+  B1: ['entscheiden', 'vergleichen', 'vorbereiten', 'beantragen', 'erklären', 'stattfinden', 'teilnehmen', 'überzeugen', 'vermeiden', 'zusammenfassen', 'die Erfahrung', 'die Lösung', 'der Vorschlag', 'die Verantwortung', 'obwohl', 'trotzdem', 'die Voraussetzung', 'die Auswirkung', 'sich bewerben', 'die Gelegenheit'],
+  B2: ['berücksichtigen', 'voraussetzen', 'beeinflussen', 'nachweisen', 'die Herausforderung', 'die Maßnahme', 'die Auswirkung', 'die Voraussetzung', 'die Entwicklung', 'die Verantwortung', 'der Kompromiss', 'die Stellungnahme', 'infolgedessen', 'dennoch', 'währenddessen', 'sich auseinandersetzen', 'die Umsetzung', 'die Erkenntnis', 'die Gesellschaft', 'nachhaltig'],
+}
+
+type ConnectorExample = { connector: string; sentence: string; note: string }
+
+const connectorExamples: Record<string, ConnectorExample[]> = {
+  A1: [
+    { connector: 'weil', sentence: 'Ich lerne Deutsch, weil ich in Berlin wohne.', note: 'weil → verb at the end' },
+    { connector: 'deshalb', sentence: 'Der Bus kommt spät, deshalb gehe ich zu Fuß.', note: 'deshalb → verb in second position' },
+    { connector: 'wenn', sentence: 'Wenn das Wetter gut ist, gehen wir in den Park.', note: 'wenn → verb at the end' },
+  ],
+  A2: [
+    { connector: 'obwohl', sentence: 'Obwohl es regnet, fährt Lena mit dem Fahrrad zur Arbeit.', note: 'obwohl → verb at the end' },
+    { connector: 'trotzdem', sentence: 'Der Zug hat Verspätung, trotzdem bleiben wir ruhig.', note: 'trotzdem → verb in second position' },
+    { connector: 'damit', sentence: 'Ich schreibe die Adresse auf, damit ich sie nicht vergesse.', note: 'damit → verb at the end' },
+  ],
+  B1: [
+    { connector: 'weil', sentence: 'Weil die Aufgabe schwierig ist, bereiten wir uns gemeinsam vor.', note: 'weil → verb at the end' },
+    { connector: 'während', sentence: 'Während die Gruppe diskutiert, fasst Mara die Vorschläge zusammen.', note: 'während → verb at the end' },
+    { connector: 'deshalb', sentence: 'Die Fahrkarten sind günstiger, deshalb buchen wir sie heute.', note: 'deshalb → verb in second position' },
+  ],
+  B2: [
+    { connector: 'obwohl', sentence: 'Obwohl mehrere Lösungen geprüft wurden, blieb die Entscheidung umstritten.', note: 'obwohl → verb at the end' },
+    { connector: 'damit', sentence: 'Die Verwaltung veröffentlicht die Ergebnisse, damit alle Beteiligten sie vergleichen können.', note: 'damit → verb at the end' },
+    { connector: 'während', sentence: 'Während neue Vorschläge berücksichtigt werden, überprüft das Team die bisherigen Maßnahmen.', note: 'während → verb at the end' },
+  ],
+}
+
+function readVocabularySession(userId: string): VocabularySessionState {
+  try {
+    const stored = sessionStorage.getItem(`deutsch-studio-vocabulary:${userId}`)
+    if (!stored) return { query: '', result: null }
+    const parsed: unknown = JSON.parse(stored)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { query: '', result: null }
+    const record = parsed as Record<string, unknown>
+    const candidate = record.result
+    const result = candidate !== null && typeof candidate === 'object' && !Array.isArray(candidate) &&
+      typeof (candidate as Record<string, unknown>).word === 'string'
+      ? normalizeWordEntry(candidate, String((candidate as Record<string, unknown>).word))
+      : null
+    return { query: typeof record.query === 'string' ? record.query : '', result }
+  } catch (reason) {
+    console.warn('Vocabulary lookup could not be restored from this browser session.', reason)
+    return { query: '', result: null }
+  }
+}
+
+function getErrorMessage(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason)
+}
+
+function entryToDeckRecord(entry: WordEntry, userId: string, targetLevel: string) {
+  return {
+    user_id: userId,
+    word: entry.word,
+    article: entry.article ?? null,
+    plural: entry.plural ?? null,
+    meaning: entry.meaning ?? null,
+    part_of_speech: entry.partOfSpeech ?? null,
+    is_separable: entry.isSeparable,
+    is_irregular: entry.isIrregular,
+    example_sentence: entry.exampleGerman ?? null,
+    example_translation: entry.exampleEnglish ?? null,
+    video_url: entry.videoUrl ?? null,
+    svg_markup: entry.svgMarkup ?? null,
+    audio_url: entry.audioUrl ?? null,
+    conjugations: entry.conjugations ?? {},
+    target_level: targetLevel,
+    next_review_at: new Date().toISOString(),
+    interval_days: 0,
+    review_count: 0,
+  }
+}
+
+function deckRecordToEntry(card: DeckRecord): WordEntry {
+  return normalizeWordEntry({
+    word: card.word,
+    article: card.article,
+    plural: card.plural,
+    meaning: card.meaning,
+    part_of_speech: card.part_of_speech,
+    is_separable: card.is_separable,
+    is_irregular: card.is_irregular,
+    example_sentence: card.example_sentence,
+    example_english: card.example_translation,
+    video_url: card.video_url,
+    svg_markup: card.svg_markup,
+    audio_url: card.audio_url,
+    conjugations: card.conjugations,
+  }, card.word)
+}
+
+export default function VocabularyPage({
+  client,
+  userId,
+  targetLevel,
+  onTargetLevelChange,
+  onError,
+  onActivity,
+}: VocabularyPageProps) {
+  const [sessionState] = useState(() => readVocabularySession(userId))
+  const [query, setQuery] = useState(sessionState.query)
+  const [result, setResult] = useState<WordEntry | null>(sessionState.result)
+  const [lookupLoading, setLookupLoading] = useState(false)
+  const [lookupError, setLookupError] = useState('')
+  const [deck, setDeck] = useState<DeckRecord[]>([])
+  const [deckLoading, setDeckLoading] = useState(true)
+  const [savingDeck, setSavingDeck] = useState(false)
+  const [deckMessage, setDeckMessage] = useState('')
+  const [studyOpen, setStudyOpen] = useState(false)
+  const [cardIndex, setCardIndex] = useState(0)
+  const [answerRevealed, setAnswerRevealed] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
+  const [suggestionOffset, setSuggestionOffset] = useState(0)
+  const [connectorExampleIndex, setConnectorExampleIndex] = useState(0)
+  const debounceTimer = useRef<number | null>(null)
+  const requestId = useRef(0)
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(`deutsch-studio-vocabulary:${userId}`, JSON.stringify({ query, result }))
+    } catch (reason) {
+      console.warn('Vocabulary lookup could not be saved for this browser session.', reason)
+    }
+  }, [query, result, userId])
+
+  const fetchDeck = useCallback(() => {
+    return client
+      .from('user_deck')
+      .select('*')
+      .eq('user_id', userId)
+      .order('next_review_at', { ascending: true })
+  }, [client, userId])
+
+  const loadDeck = useCallback(async (showLoading = false) => {
+    if (showLoading) setDeckLoading(true)
+    try {
+      const { data, error } = await fetchDeck()
+      if (error) {
+        onError(`Dein Wortschatz-Deck konnte nicht geladen werden: ${error.message}`)
+      } else {
+        setDeck((data ?? []) as DeckRecord[])
+      }
+    } catch (reason) {
+      onError(`Dein Wortschatz-Deck konnte nicht geladen werden: ${getErrorMessage(reason)}`)
+    } finally {
+      setDeckLoading(false)
+    }
+  }, [fetchDeck, onError])
+
+  useEffect(() => {
+    let active = true
+    void fetchDeck().then(({ data, error }) => {
+      if (!active) return
+      if (error) {
+        onError(`Dein Wortschatz-Deck konnte nicht geladen werden: ${error.message}`)
+      } else {
+        setDeck((data ?? []) as DeckRecord[])
+      }
+      setDeckLoading(false)
+    }, (reason: unknown) => {
+      if (!active) return
+      onError(`Dein Wortschatz-Deck konnte nicht geladen werden: ${getErrorMessage(reason)}`)
+      setDeckLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [fetchDeck, onError])
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimer.current !== null) window.clearTimeout(debounceTimer.current)
+    }
+  }, [])
+
+  const runLookup = useCallback(async (value: string, level = targetLevel) => {
+    const word = value.trim()
+    if (!word) return
+    const currentRequest = ++requestId.current
+    setLookupLoading(true)
+    setLookupError('')
+    setDeckMessage('')
+    try {
+      const found = await lookupWord(client, word, level)
+      if (currentRequest === requestId.current) {
+        setConnectorExampleIndex(0)
+        setResult(found)
+      }
+    } catch (reason) {
+      if (currentRequest === requestId.current) {
+        setLookupError(`Wort konnte nicht nachgeschlagen werden: ${getErrorMessage(reason)}`)
+      }
+    } finally {
+      if (currentRequest === requestId.current) setLookupLoading(false)
+    }
+  }, [client, targetLevel])
+
+  const wordsAvailable = useMemo(() => {
+    const learned = new Set(deck.map((card) => card.word.toLocaleLowerCase('de-DE')))
+    return (suggestedWords[targetLevel] ?? suggestedWords.A2).filter(
+      (word) => !learned.has(word.toLocaleLowerCase('de-DE')),
+    )
+  }, [deck, targetLevel])
+  const visibleSuggestions = useMemo(() => {
+    if (!wordsAvailable.length) return []
+    return Array.from({ length: Math.min(5, wordsAvailable.length) }, (_, index) =>
+      wordsAvailable[(suggestionOffset + index) % wordsAvailable.length],
+    )
+  }, [suggestionOffset, wordsAvailable])
+
+  function rotateSuggestions() {
+    if (wordsAvailable.length > 0) setSuggestionOffset((current) => (current + 5) % wordsAvailable.length)
+  }
+
+  function changeQuery(value: string) {
+    requestId.current += 1
+    setLookupLoading(false)
+    setQuery(value)
+    setLookupError('')
+    if (debounceTimer.current !== null) window.clearTimeout(debounceTimer.current)
+    const word = value.trim()
+    if (/^[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*$/u.test(word)) {
+      debounceTimer.current = window.setTimeout(() => void runLookup(word), 550)
+    }
+  }
+
+  function submitLookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (debounceTimer.current !== null) window.clearTimeout(debounceTimer.current)
+    void runLookup(query)
+  }
+
+  async function saveEntriesToDeck(entries: WordEntry[]): Promise<boolean> {
+    setSavingDeck(true)
+    setDeckMessage('')
+    try {
+      const completeEntries = await Promise.all(
+        entries.map(async (entry) => {
+          if (entry.meaning || entry.word === entries[0]?.word) return entry
+          return lookupWord(client, entry.word, targetLevel)
+        }),
+      )
+      const uniqueEntries = Array.from(
+        new Map(completeEntries.map((entry) => [entry.word.toLocaleLowerCase('de-DE'), entry])).values(),
+      )
+      const { data: existingWords, error: existingError } = await client
+        .from('user_deck')
+        .select('word')
+        .eq('user_id', userId)
+        .in('word', uniqueEntries.map((entry) => entry.word))
+      if (existingError) throw existingError
+      const existing = new Set((existingWords ?? []).map((row: { word: string }) => row.word.toLocaleLowerCase('de-DE')))
+      const newEntries = uniqueEntries.filter((entry) => !existing.has(entry.word.toLocaleLowerCase('de-DE')))
+
+      if (newEntries.length > 0) {
+        const { error } = await client
+          .from('user_deck')
+          .insert(newEntries.map((entry) => entryToDeckRecord(entry, userId, targetLevel)))
+        if (error) throw error
+      }
+      setDeckMessage(
+        newEntries.length
+          ? `${newEntries.length} ${newEntries.length === 1 ? 'Wort' : 'Wörter'} zum Deck hinzugefügt.`
+          : 'Diese Wörter sind bereits in deinem Deck.',
+      )
+      await loadDeck(true)
+      return newEntries.length > 0
+    } finally {
+      setSavingDeck(false)
+    }
+  }
+
+  async function saveAll() {
+    if (!result) return
+    try {
+      await saveEntriesToDeck([result, ...result.relatedWords])
+    } catch (reason) {
+      const message = `Wörter konnten nicht gespeichert werden: ${getErrorMessage(reason)}`
+      setLookupError(message)
+      onError(message)
+    }
+  }
+
+  const activeCard = deck[cardIndex]
+  const activeEntry = useMemo(
+    () => activeCard ? deckRecordToEntry(activeCard) : null,
+    [activeCard],
+  )
+  const savedWords = useMemo(
+    () => new Set(deck.map((card) => card.word.toLocaleLowerCase('de-DE'))),
+    [deck],
+  )
+
+  useEffect(() => {
+    if (!studyOpen || !activeEntry) return
+    let active = true
+    let timeout = 0
+    if (typeof window.speechSynthesis !== 'undefined') {
+      window.speechSynthesis.cancel()
+      const utterance = new SpeechSynthesisUtterance(activeEntry.word)
+      utterance.lang = 'de-DE'
+      utterance.rate = 0.9
+      utterance.onend = () => {
+        if (active) setAnswerRevealed(true)
+      }
+      utterance.onerror = () => {
+        if (active) setAnswerRevealed(true)
+      }
+      window.speechSynthesis.speak(utterance)
+      timeout = window.setTimeout(() => {
+        if (active) setAnswerRevealed(true)
+      }, Math.max(4500, activeEntry.word.length * 250))
+    } else {
+      timeout = window.setTimeout(() => setAnswerRevealed(true), 1200)
+    }
+    return () => {
+      active = false
+      window.clearTimeout(timeout)
+      if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel()
+    }
+  }, [studyOpen, cardIndex, activeEntry])
+
+  async function rateCard(rating: 'again' | 'good' | 'easy') {
+    if (!activeCard) return
+    setReviewing(true)
+    try {
+      const intervalDays = activeCard.interval_days ?? 0
+      const days =
+        rating === 'again'
+          ? 0
+          : rating === 'easy'
+            ? Math.max(4, Math.ceil(intervalDays ? intervalDays * 2.5 : 4))
+            : Math.max(1, Math.round(intervalDays ? intervalDays * 2 : 1))
+      const nextReview = new Date(Date.now() + (rating === 'again' ? 10 * 60_000 : days * 86_400_000))
+      const { data: updated, error: updateError } = await client
+        .from('user_deck')
+        .update({
+          next_review_at: nextReview.toISOString(),
+          interval_days: days,
+          review_count: (activeCard.review_count ?? 0) + 1,
+        })
+        .eq('id', activeCard.id)
+        .eq('user_id', userId)
+        .select('id')
+        .maybeSingle()
+      if (updateError || !updated) {
+        onError(`Wiederholung konnte nicht gespeichert werden: ${updateError?.message ?? 'Wort im Deck nicht gefunden.'}`)
+        return
+      }
+
+      const accuracy = rating === 'again' ? 0 : rating === 'good' ? 0.7 : 1
+      try {
+        const { data: activity, error: activityError } = await client
+          .from('study_activity')
+          .insert({ user_id: userId, module: 'Wortschatz', accuracy })
+          .select('module, accuracy, created_at')
+          .single()
+        if (activityError) {
+          onError(`Wiederholung gespeichert, aber Lernaktivität konnte nicht protokolliert werden: ${activityError.message}`)
+        } else {
+          onActivity(activity as StudyActivity)
+        }
+      } catch (reason) {
+        onError(`Wiederholung gespeichert, aber Lernaktivität konnte nicht protokolliert werden: ${getErrorMessage(reason)}`)
+      }
+
+      setDeck((current) =>
+        current.map((card) =>
+          card.id === activeCard.id
+            ? { ...card, next_review_at: nextReview.toISOString(), interval_days: days, review_count: (card.review_count ?? 0) + 1 }
+            : card,
+        ),
+      )
+      setAnswerRevealed(false)
+      if (cardIndex + 1 < deck.length) {
+        setCardIndex((current) => current + 1)
+      } else {
+        setStudyOpen(false)
+        setDeckMessage('Wiederholung abgeschlossen — gut gemacht!')
+      }
+    } catch (reason) {
+      onError(`Wiederholung konnte nicht gespeichert werden: ${getErrorMessage(reason)}`)
+    } finally {
+      setReviewing(false)
+    }
+  }
+
+  function startStudy() {
+    if (!deck.length) return
+    setAnswerRevealed(false)
+    setCardIndex(0)
+    setStudyOpen(true)
+  }
+
+  const resultEntries = result ? [result, ...result.relatedWords] : []
+  const allResultEntriesSaved = resultEntries.length > 0 &&
+    resultEntries.every((entry) => savedWords.has(entry.word.toLocaleLowerCase('de-DE')))
+  const examplesForLevel = connectorExamples[getLearningLevel(targetLevel)]
+  const activeConnectorExample = examplesForLevel[connectorExampleIndex % examplesForLevel.length]
+
+  return (
+    <div className="vocabulary-page">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">Dein Wortschatz</div>
+          <h1>Wörter, die bleiben.</h1>
+          <p>Schlag ein Wort nach, entdecke seine Wortfamilie und übe mit visuellen Karteikarten.</p>
+        </div>
+        <div className="date-chip vocab-level-chip">
+          <BookOpen size={14} />
+          <label htmlFor="vocabulary-target-level">Zielniveau</label>
+          <select
+            id="vocabulary-target-level"
+            className="level-select"
+            value={targetLevel}
+            onChange={(event) => {
+              const nextLevel = event.target.value as 'A1' | 'A2' | 'B1' | 'B2'
+              if (debounceTimer.current !== null) {
+                window.clearTimeout(debounceTimer.current)
+                debounceTimer.current = null
+              }
+              void onTargetLevelChange(nextLevel)
+              if (query.trim()) void runLookup(query, nextLevel)
+            }}
+          >
+            {(['A1', 'A2', 'B1', 'B2'] as const).map((level) => <option key={level}>{level}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <section className="vocab-search-panel">
+        <form className="vocab-search-form" onSubmit={submitLookup}>
+          <label htmlFor="word-lookup" className="eyebrow">Schnell nachschlagen</label>
+          <div className="vocab-search-input-row">
+            <input
+              id="word-lookup"
+              type="search"
+              value={query}
+              onChange={(event) => changeQuery(event.target.value)}
+              placeholder="Gib ein deutsches Wort ein, z. B. aufstehen"
+              autoComplete="off"
+            />
+            <button type="submit" className="button-primary" disabled={lookupLoading || !query.trim()}>
+              {lookupLoading ? <LoaderCircle size={15} className="word-spin" /> : <Sparkles size={15} />}
+              Nachschlagen
+            </button>
+          </div>
+          <div className="vocab-search-hint"><CircleHelp size={13} /> Die Suche startet automatisch, sobald du ein Wort eingibst.</div>
+        </form>
+      </section>
+
+      {lookupError && <div className="notice" role="alert">{lookupError}</div>}
+      {deckMessage && <div className="notice success-notice" role="status">{deckMessage}</div>}
+
+      {result && (
+        <section className="lookup-result">
+          <div className="lookup-result-heading">
+            <div><div className="eyebrow">Wörterbucheintrag</div><h2>Dein Fund</h2></div>
+            <button type="button" className="icon-button" onClick={() => setResult(null)} aria-label="Ergebnis schließen"><X size={17} /></button>
+          </div>
+          <div className="lookup-card">
+            <section className="lookup-visual-section">
+              <span className="lookup-section-label">Visual</span>
+              <WordVisual entry={result} className="lookup-visual" />
+            </section>
+            <div className="lookup-word-copy">
+              <section className="lookup-word-section lookup-header-section">
+                <span className="lookup-section-label">Header & Audio</span>
+                <div className="lookup-word-heading">
+                  {result.article && <span className="article-label">{result.article}</span>}
+                  <h3><GermanText text={result.word} client={client} userId={userId} targetLevel={targetLevel} entries={resultEntries} onSave={(entry) => saveEntriesToDeck([entry])} onError={onError} /></h3>
+                  <SpeakButton text={result.word} audioUrl={result.audioUrl} />
+                </div>
+                <div className="dictionary-links">
+                  <a
+                    href={`https://www.verbformen.com/?w=${encodeURIComponent(result.word)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Netzverb / Verbformen <ExternalLink size={12} />
+                  </a>
+                  <a
+                    href={`https://www.dwds.de/wb/${encodeURIComponent(result.word)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    DWDS Wörterbuch <ExternalLink size={12} />
+                  </a>
+                </div>
+              </section>
+              <section className="lookup-word-section lookup-meaning-section">
+                <span className="lookup-section-label">Meaning & Grammar</span>
+                {result.partOfSpeech && <span className="pos-badge">{result.partOfSpeech}</span>}
+                <p className="lookup-meaning">{result.meaning ?? 'Noch keine Übersetzung verfügbar.'}</p>
+                {result.plural && <div className="plural-line">Plural: <strong>{result.plural}</strong></div>}
+                {result.conjugations && Object.keys(result.conjugations).length > 0 && (
+                  <div className="lookup-conjugations">
+                    {Object.entries(result.conjugations).map(([tense, form]) => (
+                      <span key={tense}><strong>{tense}</strong> {form}</span>
+                    ))}
+                  </div>
+                )}
+              </section>
+              <section className="lookup-word-section lookup-examples-section">
+                <div className="lookup-section-heading">
+                  <span className="lookup-section-label">Examples</span>
+                  <span className="example-count">Beispiel {connectorExampleIndex + 1} von {examplesForLevel.length}</span>
+                </div>
+                {result.exampleGerman && (
+                  <div className="lookup-example">
+                    <div className="example-label">Beispiel zur Szene <SpeakButton text={result.exampleGerman} /></div>
+                    <p><GermanText text={result.exampleGerman} client={client} userId={userId} targetLevel={targetLevel} entries={resultEntries} onSave={(entry) => saveEntriesToDeck([entry])} onError={onError} /></p>
+                    {result.exampleEnglish && <span>{result.exampleEnglish}</span>}
+                  </div>
+                )}
+                <div className="connector-examples">
+                  <article className="connector-example">
+                    <div className="connector-example-heading">
+                      <span className="connector-pill">
+                        <GermanText text={activeConnectorExample.connector} client={client} userId={userId} targetLevel={targetLevel} entries={resultEntries} onSave={(entry) => saveEntriesToDeck([entry])} onError={onError} />
+                      </span>
+                      <small>{activeConnectorExample.note}</small>
+                      <SpeakButton text={activeConnectorExample.sentence} />
+                    </div>
+                    <p><GermanText text={activeConnectorExample.sentence} client={client} userId={userId} targetLevel={targetLevel} entries={resultEntries} onSave={(entry) => saveEntriesToDeck([entry])} onError={onError} /></p>
+                  </article>
+                </div>
+                <button
+                  type="button"
+                  className="button-secondary more-examples-button"
+                  onClick={() => setConnectorExampleIndex((index) => (index + 1) % examplesForLevel.length)}
+                >
+                  {connectorExampleIndex === 0 ? 'Mehr Beispiele anzeigen' : 'Nächstes Beispiel'}
+                  <ArrowRight size={14} />
+                </button>
+              </section>
+              <section className="lookup-word-section lookup-family-section">
+                <span className="lookup-section-label">Wortfamilie</span>
+              {result.relatedWords.length > 0 && (
+                <div className="word-family">
+                  <div className="word-family-chips">
+                    {result.relatedWords.map((related) => (
+                      <button
+                        type="button"
+                        key={related.word}
+                        className="word-family-chip"
+                        onClick={() => {
+                          setQuery(related.word)
+                          void runLookup(related.word)
+                        }}
+                      >
+                        {related.word}<ArrowRight size={12} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              </section>
+              <button type="button" className="button-primary save-all-button" onClick={() => void saveAll()} disabled={savingDeck || allResultEntriesSaved}>
+                {savingDeck ? <LoaderCircle size={15} className="word-spin" /> : allResultEntriesSaved ? <Check size={15} /> : <Plus size={15} />}
+                {savingDeck ? 'Wird gespeichert …' : allResultEntriesSaved ? 'Im Deck ✓' : 'Save All to Deck'}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="suggested-words-panel">
+        <div className="deck-section-heading">
+          <div><div className="eyebrow">Für dein Niveau · {targetLevel}</div><h2>Wortvorschläge für dein Niveau</h2></div>
+          <button type="button" className="button-secondary" onClick={rotateSuggestions} disabled={wordsAvailable.length <= 5}>
+            <RotateCcw size={14} /> 5 neue Wörter vorschlagen
+          </button>
+        </div>
+        {visibleSuggestions.length > 0 ? (
+          <div className="suggested-word-list">
+            {visibleSuggestions.map((word) => (
+              <button
+                type="button"
+                className="suggested-word-chip"
+                key={word}
+                onClick={() => {
+                  setQuery(word)
+                  void runLookup(word)
+                }}
+              >
+                {word}<ArrowRight size={12} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="suggested-words-empty">Alle kuratierten Wörter für dieses Niveau sind bereits in deinem Deck.</p>
+        )}
+      </section>
+
+      <section className="deck-section">
+        <div className="deck-section-heading">
+          <div><div className="eyebrow">Deine Sammlung</div><h2>Mein Deck <span>{deck.length}</span></h2></div>
+          <button type="button" className="button-secondary" onClick={startStudy} disabled={!deck.length || deckLoading}>
+            <Play size={14} /> Karteikarten üben
+          </button>
+        </div>
+        {deckLoading ? (
+          <div className="deck-empty"><LoaderCircle size={19} className="word-spin" /> Deck wird geladen …</div>
+        ) : deck.length === 0 ? (
+          <div className="deck-empty"><BookOpen size={21} /><strong>Dein Deck ist noch leer.</strong><span>Schlage ein Wort nach und speichere es, um deine erste Karteikarte anzulegen.</span></div>
+        ) : (
+          <div className="deck-grid">
+            {deck.map((card) => {
+              const entry = deckRecordToEntry(card)
+              return (
+                <article className="deck-word-card" key={card.id}>
+                  <WordVisual entry={entry} className="deck-word-visual" />
+                  <div className="deck-word-content">
+                    <div className="deck-word-title">
+                      {card.article && <span className="article-label">{card.article}</span>}
+                      <strong><GermanText text={card.word} client={client} userId={userId} targetLevel={targetLevel} entries={[entry]} onSave={(item) => saveEntriesToDeck([item])} onError={onError} /></strong>
+                      <SpeakButton text={card.word} audioUrl={card.audio_url ?? undefined} />
+                    </div>
+                    <p>{card.meaning || 'Übersetzung nicht verfügbar'}</p>
+                    {card.plural && <span className="deck-plural">Plural: {card.plural}</span>}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      {studyOpen && activeCard && activeEntry && (
+        <div className="flashcard-backdrop" role="presentation">
+          <section className="flashcard-study" role="dialog" aria-modal="true" aria-labelledby="flashcard-title">
+            <header className="flashcard-header">
+              <span className="eyebrow">Visuelle Karteikarten</span>
+              <span className="flashcard-progress">{cardIndex + 1} / {deck.length}</span>
+              <button type="button" className="icon-button" onClick={() => setStudyOpen(false)} aria-label="Übung schließen"><X size={17} /></button>
+            </header>
+            <WordVisual entry={activeEntry} className="flashcard-visual" />
+            <div className="flashcard-word-row">
+              {activeEntry.article && <span className="article-label">{activeEntry.article}</span>}
+              <h2 id="flashcard-title"><GermanText text={activeEntry.word} client={client} userId={userId} targetLevel={targetLevel} entries={[activeEntry]} onSave={(entry) => saveEntriesToDeck([entry])} onError={onError} /></h2>
+              <SpeakButton text={activeEntry.word} audioUrl={activeEntry.audioUrl} />
+            </div>
+            <p className={`flashcard-meaning ${answerRevealed ? 'revealed' : ''}`}>
+              {answerRevealed ? activeEntry.meaning ?? 'Keine Übersetzung gespeichert.' : 'Höre zuerst zu und präge dir das Bild ein …'}
+            </p>
+            {answerRevealed && activeEntry.exampleGerman && (
+              <div className="flashcard-example">
+                <GermanText text={activeEntry.exampleGerman} client={client} userId={userId} targetLevel={targetLevel} entries={[activeEntry]} onError={onError} />
+                {activeEntry.exampleEnglish && <small>{activeEntry.exampleEnglish}</small>}
+              </div>
+            )}
+            {answerRevealed ? (
+              <div className="flashcard-ratings">
+                <button type="button" className="rating-button again" onClick={() => void rateCard('again')} disabled={reviewing}><RotateCcw size={15} /> Again</button>
+                <button type="button" className="rating-button good" onClick={() => void rateCard('good')} disabled={reviewing}><Check size={15} /> Good</button>
+                <button type="button" className="rating-button easy" onClick={() => void rateCard('easy')} disabled={reviewing}><Sparkles size={15} /> Easy</button>
+              </div>
+            ) : (
+              <div className="flashcard-audio-state"><Volume2 size={15} /> Bild und deutsche Aussprache kommen zuerst</div>
+            )}
+            {reviewing && <div className="flashcard-saving"><LoaderCircle size={14} className="word-spin" /> Wird gespeichert …</div>}
+            <button type="button" className="flashcard-close-link" onClick={() => setStudyOpen(false)}>Später weitermachen</button>
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}
