@@ -93,7 +93,18 @@ function readVocabularySession(userId: string): VocabularySessionState {
 }
 
 function getErrorMessage(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason)
+  if (reason instanceof Error) return reason.message
+  if (reason && typeof reason === 'object') {
+    const error = reason as Record<string, unknown>
+    const parts = [
+      typeof error.message === 'string' ? error.message : '',
+      typeof error.details === 'string' ? `Details: ${error.details}` : '',
+      typeof error.hint === 'string' ? `Hint: ${error.hint}` : '',
+      typeof error.code === 'string' ? `Code: ${error.code}` : '',
+    ].filter(Boolean)
+    return parts.length ? parts.join(' ') : 'Unbekannter Fehler ohne Fehlermeldung.'
+  }
+  return String(reason)
 }
 
 function entryToDeckRecord(entry: WordEntry, userId: string, targetLevel: string) {
@@ -248,7 +259,7 @@ export default function VocabularyPage({
     try {
       let found: WordEntry
       try {
-        found = await lookupWord(client, word, 'Any', { direction })
+        found = await lookupWord(client, word, targetLevel, { direction })
       } catch (reason) {
         const canUseOfflineEntry = direction === 'de-en' &&
           /^[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*$/u.test(word)
@@ -259,9 +270,9 @@ export default function VocabularyPage({
       if (currentRequest !== requestId.current) return
       if (!found.examples?.length && !found.exampleGerman) {
         try {
-          const example = await generateWordExample(client, found.word, found.meaning)
+          const example = await generateWordExample(client, found.word, found.meaning, targetLevel)
           found = { ...found, exampleGerman: example.german, exampleEnglish: example.english, examples: [example] }
-          cacheWordEntry(found, 'Any', direction)
+          cacheWordEntry(found, targetLevel, direction)
         } catch (reason) {
           if (currentRequest === requestId.current) {
             setExampleMessage(`Für dieses Wort konnte kein Beispiel geladen werden: ${getErrorMessage(reason)}`)
@@ -280,7 +291,7 @@ export default function VocabularyPage({
     } finally {
       if (currentRequest === requestId.current) setLookupLoading(false)
     }
-  }, [client, lookupDirection, onWordLookup])
+  }, [client, lookupDirection, onWordLookup, targetLevel])
 
   const wordsAvailable = useMemo(() => {
     const learned = new Set(deck.map((card) => card.word.toLocaleLowerCase('de-DE')))
@@ -325,7 +336,7 @@ export default function VocabularyPage({
     try {
       let updated: WordEntry | undefined
       try {
-        updated = await lookupWord(client, result.word, 'Any', {
+        updated = await lookupWord(client, result.word, targetLevel, {
           direction: lookupDirection,
           refreshExample: true,
         })
@@ -348,11 +359,11 @@ export default function VocabularyPage({
         (example) => !seen.has(example.german.trim().toLocaleLowerCase('de-DE')),
       )
       if (!newExamples.length) {
-        newExamples.push(await generateWordExample(client, result.word, result.meaning, currentExamples))
+        newExamples.push(await generateWordExample(client, result.word, result.meaning, targetLevel, currentExamples))
       }
       const examples = [...currentExamples, ...newExamples]
       const updatedResult = { ...result, examples }
-      cacheWordEntry(updatedResult, 'Any', lookupDirection)
+      cacheWordEntry(updatedResult, targetLevel, lookupDirection)
       setResult(updatedResult)
       setExampleIndex(currentExamples.length)
     } catch (reason) {
@@ -371,7 +382,7 @@ export default function VocabularyPage({
         entries.map(async (entry) => {
           if (entry.meaning || entry.word === entries[0]?.word) return entry
           try {
-            return await lookupWord(client, entry.word, 'Any', { direction: lookupDirection })
+            return await lookupWord(client, entry.word, targetLevel, { direction: lookupDirection })
           } catch (reason) {
             enrichmentFailures.push(`${entry.word}: ${getErrorMessage(reason)}`)
             return entry

@@ -50,11 +50,13 @@ function speechConstructor(): SpeechRecognitionConstructor | undefined {
 export default function AiTutorPage({
   client,
   userId,
+  targetLevel,
   onError,
   onActivity,
 }: {
   client: SupabaseClient
   userId: string
+  targetLevel: string
   onError: (message: string) => void
   onActivity: (activity: StudyActivity) => void
 }) {
@@ -103,13 +105,13 @@ export default function AiTutorPage({
         {
           scenario: [
             `Du bist ein hilfreicher Deutsch-Lern-Tutor. ${modeDetails[mode].instruction}`,
-            'Es gibt kein vorgegebenes CEFR-Niveau. Erkläre auf jedem gewünschten Niveau und behandle auch Fragen ohne CEFR-Niveauangabe.',
+            'Das übermittelte Zielniveau ist nur für die technische Anfrage nötig und schränkt dich nicht ein. Erkläre auf jedem gewünschten Niveau und behandle auch Fragen ohne CEFR-Niveauangabe.',
             'Antworte in der Sprache, die der Lernende gerade verwendet, einschließlich Englisch. Wenn der Lernende während eines Gesprächs um Korrektur bittet, korrigiere seine deutschen Äußerungen direkt im Gespräch und erkläre kurz warum. Wenn er einen Text zur Korrektur gibt, zeige die korrigierte Fassung und erkläre die Änderungen. Korrigiere auf ausdrückliche Bitte, nicht nur wegen eines niedrigen Niveaus.',
             focus.trim() ? `Gewünschter Schwerpunkt: ${focus.trim()}.` : '',
           ].filter(Boolean).join(' '),
           messages: nextMessages.slice(-30).map(({ role, text }) => ({ role, content: text })),
         },
-        'Any',
+        targetLevel,
       )
       const response = pickString(asRecord(data), 'reply_de', 'reply_en', 'reply', 'response', 'message')
       if (!response) throw new Error('Der Tutor hat keine lesbare Antwort zurückgegeben.')
