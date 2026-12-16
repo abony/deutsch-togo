@@ -942,6 +942,7 @@ function App() {
               key={user.id}
               client={supabase}
               userId={user.id}
+              targetLevel={targetLevel}
               onError={setError}
               onActivity={addActivity}
             />

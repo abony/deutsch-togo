@@ -182,13 +182,14 @@ export async function generateWordExample(
   client: SupabaseClient,
   word: string,
   meaning?: string,
+  targetLevel = 'A2',
   existingExamples: WordExample[] = [],
 ): Promise<WordExample> {
   const excludedExamples = existingExamples.map((example) => example.german).filter(Boolean)
   const { data, error } = await client.functions.invoke('ai-tutor', {
     body: {
       mode: 'sprechen-roleplay',
-      targetLevel: 'Any',
+      targetLevel,
       payload: {
         scenario: [
           'Generate one natural German example sentence for a German learner.',
