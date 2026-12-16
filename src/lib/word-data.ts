@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { edgeFunctionErrorMessage } from './edge-function-error'
 
 export type WordExample = { german: string; english?: string }
+export type LookupDirection = 'de-en' | 'en-de'
 
 export type WordEntry = {
   word: string
@@ -149,14 +150,22 @@ export async function lookupWord(
   client: SupabaseClient,
   word: string,
   targetLevel: string,
+  options: { direction?: LookupDirection; refreshExample?: boolean } = {},
 ): Promise<WordEntry> {
   const cleanWord = word.trim()
-  const cacheKey = `${targetLevel}:${cleanWord.toLocaleLowerCase('de-DE')}`
+  const direction = options.direction ?? 'de-en'
+  const cacheKey = `${direction}:${targetLevel}:${cleanWord.toLocaleLowerCase('de-DE')}`
   const cached = lookupCache.get(cacheKey)
-  if (cached) return cached
+  if (!options.refreshExample && cached) return cached
 
+  const body = {
+    word: cleanWord,
+    targetLevel,
+    ...(direction === 'en-de' ? { sourceLanguage: 'en', targetLanguage: 'de' } : {}),
+    ...(options.refreshExample ? { refreshExample: true } : {}),
+  }
   const request = client.functions
-    .invoke('lookup-word', { body: { word: cleanWord, targetLevel } })
+    .invoke('lookup-word', { body })
     .then(async ({ data, error }) => {
       if (error) throw new Error(await edgeFunctionErrorMessage(error))
       return normalizeWordEntry(data, cleanWord)
@@ -165,6 +174,6 @@ export async function lookupWord(
       lookupCache.delete(cacheKey)
       throw error
     })
-  lookupCache.set(cacheKey, request)
+  if (!options.refreshExample) lookupCache.set(cacheKey, request)
   return request
 }
