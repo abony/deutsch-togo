@@ -16,6 +16,7 @@ export type WordEntry = {
   exampleEnglish?: string
   examples?: WordExample[]
   videoUrl?: string
+  imageUrl?: string
   svgMarkup?: string
   audioUrl?: string
   cefrLevel?: string
@@ -118,6 +119,10 @@ function parseEntry(value: unknown, fallbackWord: string, includeFamily: boolean
     : exampleGerman
       ? [{ german: exampleGerman, ...(exampleEnglish ? { english: exampleEnglish } : {}) }]
       : []
+  const uniqueExamples = Array.from(
+    new Map(allExamples.map((item) => [item.german.trim().toLocaleLowerCase('de-DE'), item])).values(),
+  ).slice(0, 5)
+  const image = asRecord(firstValue(record, 'image', 'illustration', 'pixabay_image', 'pixabayImage'))
 
   return {
     word,
@@ -129,11 +134,24 @@ function parseEntry(value: unknown, fallbackWord: string, includeFamily: boolean
     isIrregular: Boolean(firstValue(record, 'is_irregular', 'isIrregular') ?? flags.irregular),
     exampleGerman,
     exampleEnglish,
-    examples: allExamples,
+    examples: uniqueExamples,
     videoUrl:
       text(firstValue(record, 'video_url', 'videoUrl', 'pixabay_video_url', 'pixabayVideoUrl')) ??
       text(videoRecord?.url) ??
       (typeof video === 'string' ? video : undefined),
+    imageUrl:
+      text(firstValue(
+        record,
+        'image_url',
+        'imageUrl',
+        'illustration_url',
+        'illustrationUrl',
+        'pixabay_image_url',
+        'pixabayImageUrl',
+        'image',
+      )) ??
+      text(image?.url) ??
+      text(image?.src),
     svgMarkup: text(firstValue(record, 'svg_markup', 'svgMarkup')),
     audioUrl: text(firstValue(record, 'audio_url', 'audioUrl', 'pronunciation_audio_url')),
     cefrLevel: text(firstValue(record, 'cefr_level', 'cefrLevel', 'level')),
