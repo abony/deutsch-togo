@@ -15,7 +15,16 @@ import {
 } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { GermanText, SpeakButton, WordVisual } from '../../components/WordToken'
-import { lookupWord, normalizeWordEntry, type LookupDirection, type WordEntry, type WordExample } from '../../lib/word-data'
+import {
+  cacheWordEntry,
+  generateWordExample,
+  lookupWord,
+  normalizeWordEntry,
+  type LookupDirection,
+  type WordEntry,
+  type WordExample,
+} from '../../lib/word-data'
+import { getBuiltinTranslation } from '../../lib/vocabulary-cache'
 
 type DeckRecord = {
   id: string
@@ -49,8 +58,8 @@ type VocabularyPageProps = {
   client: SupabaseClient
   userId: string
   targetLevel: string
-  onTargetLevelChange: (level: 'A1' | 'A2' | 'B1' | 'B2') => Promise<void>
   onDeckCountChange: (count: number) => void
+  onWordLookup: () => void
   onError: (message: string) => void
   onActivity: (activity: StudyActivity) => void
 }
@@ -132,8 +141,8 @@ export default function VocabularyPage({
   client,
   userId,
   targetLevel,
-  onTargetLevelChange,
   onDeckCountChange,
+  onWordLookup,
   onError,
   onActivity,
 }: VocabularyPageProps) {
@@ -225,20 +234,43 @@ export default function VocabularyPage({
 
   const runLookup = useCallback(async (
     value: string,
-    level = targetLevel,
     direction = lookupDirection,
   ) => {
     const word = value.trim()
     if (!word) return
+    onWordLookup()
     const currentRequest = ++requestId.current
     setLookupLoading(true)
     setLookupError('')
     setDeckMessage('')
+    setExampleMessage('')
+    setResult(null)
     try {
-      const found = await lookupWord(client, word, level, { direction })
+      let found: WordEntry
+      try {
+        found = await lookupWord(client, word, 'Any', { direction })
+      } catch (reason) {
+        const canUseOfflineEntry = direction === 'de-en' &&
+          /^[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*$/u.test(word)
+        if (!canUseOfflineEntry) throw reason
+        found = normalizeWordEntry({ word, meaning: getBuiltinTranslation(word) }, word)
+        setLookupError(`Wörterbuchdienst nicht erreichbar: ${getErrorMessage(reason)} Du kannst das deutsche Wort trotzdem einzeln zum Deck hinzufügen; weitere Wörterbuchdaten benötigen die Verbindung.`)
+      }
+      if (currentRequest !== requestId.current) return
+      if (!found.examples?.length && !found.exampleGerman) {
+        try {
+          const example = await generateWordExample(client, found.word, found.meaning)
+          found = { ...found, exampleGerman: example.german, exampleEnglish: example.english, examples: [example] }
+          cacheWordEntry(found, 'Any', direction)
+        } catch (reason) {
+          if (currentRequest === requestId.current) {
+            setExampleMessage(`Für dieses Wort konnte kein Beispiel geladen werden: ${getErrorMessage(reason)}`)
+          }
+        }
+      }
       if (currentRequest === requestId.current) {
         setExampleIndex(0)
-        setExampleMessage('')
+        if (found.examples?.length || found.exampleGerman) setExampleMessage('')
         setResult(found)
       }
     } catch (reason) {
@@ -248,7 +280,7 @@ export default function VocabularyPage({
     } finally {
       if (currentRequest === requestId.current) setLookupLoading(false)
     }
-  }, [client, lookupDirection, targetLevel])
+  }, [client, lookupDirection, onWordLookup])
 
   const wordsAvailable = useMemo(() => {
     const learned = new Set(deck.map((card) => card.word.toLocaleLowerCase('de-DE')))
@@ -291,19 +323,24 @@ export default function VocabularyPage({
     setRequestingExample(true)
     setExampleMessage('')
     try {
-      const updated = await lookupWord(client, result.word, targetLevel, {
-        direction: lookupDirection,
-        refreshExample: true,
-      })
+      let updated: WordEntry | undefined
+      try {
+        updated = await lookupWord(client, result.word, 'Any', {
+          direction: lookupDirection,
+          refreshExample: true,
+        })
+      } catch {
+        updated = undefined
+      }
       if (requestAtStart !== requestId.current) return
       const currentExamples = result.examples?.length
         ? result.examples
         : result.exampleGerman
           ? [{ german: result.exampleGerman, english: result.exampleEnglish }]
           : []
-      const incomingExamples = updated.examples?.length
+      const incomingExamples = updated?.examples?.length
         ? updated.examples
-        : updated.exampleGerman
+        : updated?.exampleGerman
           ? [{ german: updated.exampleGerman, english: updated.exampleEnglish }]
           : []
       const seen = new Set(currentExamples.map((example) => example.german.trim().toLocaleLowerCase('de-DE')))
@@ -311,11 +348,12 @@ export default function VocabularyPage({
         (example) => !seen.has(example.german.trim().toLocaleLowerCase('de-DE')),
       )
       if (!newExamples.length) {
-        setExampleMessage('Der Wörterbuchdienst hat kein neues Beispiel zurückgegeben.')
-        return
+        newExamples.push(await generateWordExample(client, result.word, result.meaning, currentExamples))
       }
       const examples = [...currentExamples, ...newExamples]
-      setResult({ ...result, examples })
+      const updatedResult = { ...result, examples }
+      cacheWordEntry(updatedResult, 'Any', lookupDirection)
+      setResult(updatedResult)
       setExampleIndex(currentExamples.length)
     } catch (reason) {
       setExampleMessage(`Weiteres Beispiel konnte nicht geladen werden: ${getErrorMessage(reason)}`)
@@ -333,7 +371,7 @@ export default function VocabularyPage({
         entries.map(async (entry) => {
           if (entry.meaning || entry.word === entries[0]?.word) return entry
           try {
-            return await lookupWord(client, entry.word, targetLevel)
+            return await lookupWord(client, entry.word, 'Any', { direction: lookupDirection })
           } catch (reason) {
             enrichmentFailures.push(`${entry.word}: ${getErrorMessage(reason)}`)
             return entry
@@ -376,10 +414,10 @@ export default function VocabularyPage({
     }
   }
 
-  async function saveAll() {
+  async function saveResult() {
     if (!result) return
     try {
-      await saveEntriesToDeck([result, ...result.relatedWords])
+      await saveEntriesToDeck([result])
     } catch (reason) {
       const message = `Wörter konnten nicht gespeichert werden: ${getErrorMessage(reason)}`
       setLookupError(message)
@@ -499,8 +537,8 @@ export default function VocabularyPage({
   }
 
   const resultEntries = result ? [result, ...result.relatedWords] : []
-  const allResultEntriesSaved = resultEntries.length > 0 &&
-    resultEntries.every((entry) => savedWords.has(entry.word.toLocaleLowerCase('de-DE')))
+  const resultAlreadySaved = result !== null &&
+    savedWords.has(result.word.toLocaleLowerCase('de-DE'))
   const resultExamples: WordExample[] = result?.examples?.length
     ? result.examples
     : result?.exampleGerman
@@ -516,26 +554,6 @@ export default function VocabularyPage({
           <h1>Wörter, die bleiben.</h1>
           <p>Schlag ein Wort nach, entdecke seine Wortfamilie und übe mit visuellen Karteikarten.</p>
         </div>
-        <div className="date-chip vocab-level-chip">
-          <BookOpen size={14} />
-          <label htmlFor="vocabulary-target-level">Zielniveau</label>
-          <select
-            id="vocabulary-target-level"
-            className="level-select"
-            value={targetLevel}
-            onChange={(event) => {
-              const nextLevel = event.target.value as 'A1' | 'A2' | 'B1' | 'B2'
-              if (debounceTimer.current !== null) {
-                window.clearTimeout(debounceTimer.current)
-                debounceTimer.current = null
-              }
-              void onTargetLevelChange(nextLevel)
-              if (query.trim()) void runLookup(query, nextLevel)
-            }}
-          >
-            {(['A1', 'A2', 'B1', 'B2'] as const).map((level) => <option key={level}>{level}</option>)}
-          </select>
-        </div>
       </div>
 
       <section className="vocab-search-panel">
@@ -548,7 +566,7 @@ export default function VocabularyPage({
               onChange={(event) => {
                 const direction = event.target.value as LookupDirection
                 setLookupDirection(direction)
-                if (query.trim()) void runLookup(query, targetLevel, direction)
+                if (query.trim()) void runLookup(query, direction)
               }}
             >
               <option value="de-en">Deutsch → Englisch</option>
@@ -569,7 +587,7 @@ export default function VocabularyPage({
               Nachschlagen
             </button>
           </div>
-          <div className="vocab-search-hint"><CircleHelp size={13} /> Die Suche startet automatisch, sobald du ein Wort eingibst.</div>
+          <div className="vocab-search-hint"><CircleHelp size={13} /> Die Suche ist nicht ans Zielniveau gebunden. Falls das Wörterbuch kein Beispiel liefert, fragt die App den vorhandenen AI-Tutor.</div>
         </form>
       </section>
 
@@ -632,7 +650,10 @@ export default function VocabularyPage({
                 </div>
                 {activeWordExample ? (
                   <div className="lookup-example">
-                    <div className="example-label">Beispiel zu {result.word} <SpeakButton text={activeWordExample.german} /></div>
+                    <div className="example-label">
+                      {activeWordExample.source === 'ai' ? 'KI-Beispiel' : `Beispiel zu ${result.word}`}
+                      <SpeakButton text={activeWordExample.german} />
+                    </div>
                     <p><GermanText text={activeWordExample.german} client={client} userId={userId} targetLevel={targetLevel} entries={resultEntries} onSave={(entry) => saveEntriesToDeck([entry])} onError={onError} /></p>
                     {activeWordExample.english && <span>{activeWordExample.english}</span>}
                   </div>
@@ -673,9 +694,9 @@ export default function VocabularyPage({
                 </div>
               )}
               </section>
-              <button type="button" className="button-primary save-all-button" onClick={() => void saveAll()} disabled={savingDeck || allResultEntriesSaved}>
-                {savingDeck ? <LoaderCircle size={15} className="word-spin" /> : allResultEntriesSaved ? <Check size={15} /> : <Plus size={15} />}
-                {savingDeck ? 'Wird gespeichert …' : allResultEntriesSaved ? 'Im Deck ✓' : 'Save All to Deck'}
+              <button type="button" className="button-primary save-all-button" onClick={() => void saveResult()} disabled={savingDeck || resultAlreadySaved}>
+                {savingDeck ? <LoaderCircle size={15} className="word-spin" /> : resultAlreadySaved ? <Check size={15} /> : <Plus size={15} />}
+                {savingDeck ? 'Wird gespeichert …' : resultAlreadySaved ? 'Im Deck ✓' : 'Zum Deck hinzufügen'}
               </button>
             </div>
           </div>

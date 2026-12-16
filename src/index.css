@@ -375,6 +375,45 @@ select:focus-visible {
   padding: 37px 42px 60px;
 }
 
+.learning-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.learning-stats-bar > div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.learning-stats-bar span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.learning-stats-bar strong {
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.learning-stats-bar small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 9px;
+}
+
 .page-heading {
   display: flex;
   align-items: flex-end;
@@ -1132,6 +1171,15 @@ select:focus-visible {
 
   .content {
     padding: 27px 17px 40px;
+  }
+
+  .learning-stats-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .learning-stats-bar > div {
+    padding: 9px 10px;
   }
 
   .page-heading {
@@ -2589,6 +2637,30 @@ select:focus-visible {
 
 .tutor-focus input {
   width: 100%;
+}
+
+.tutor-voice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.tutor-voice-controls label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.tutor-voice-controls select {
+  min-height: 39px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--page);
+  color: var(--text);
+  font-size: 11px;
 }
 
 .tutor-conversation {

@@ -52,6 +52,35 @@ type Activity = {
   accuracy: number | null
   created_at: string
 }
+
+type WordLookupStats = Record<string, number>
+function wordLookupStatsKey(userId: string): string {
+  return `deutsch-studio-word-lookups:${userId}`
+}
+
+function readWordLookupStats(userId: string): WordLookupStats {
+  try {
+    const stored = localStorage.getItem(wordLookupStatsKey(userId))
+    if (!stored) return {}
+    const parsed: unknown = JSON.parse(stored)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return Object.fromEntries(
+      Object.entries(parsed)
+        .filter((entry): entry is [string, number] =>
+          /^\d{4}-\d{2}-\d{2}$/u.test(entry[0]) &&
+          typeof entry[1] === 'number' &&
+          Number.isFinite(entry[1]) &&
+          entry[1] >= 0,
+        )
+        .sort(([first], [second]) => first.localeCompare(second))
+        .slice(-90),
+    )
+  } catch (reason) {
+    console.warn('Word lookup stats could not be restored from local storage.', reason)
+    return {}
+  }
+}
+
 type NavItem = {
   label: string
   icon: LucideIcon
@@ -89,6 +118,7 @@ const studyModules = [
   { label: 'Lesen', key: 'lesen', icon: BookOpen, dailyGoal: 1, unit: 'Geschichte' },
   { label: 'Schreiben', key: 'schreiben', icon: PenLine, dailyGoal: 1, unit: 'Text' },
   { label: 'Sprechen', key: 'sprechen', icon: Mic2, dailyGoal: 1, unit: 'Übung' },
+  { label: 'AI Tutor', key: 'ai-tutor', icon: Sparkles, dailyGoal: 3, unit: 'Fragen' },
 ]
 const navigation: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, group: 'main' },
@@ -129,6 +159,7 @@ function moduleKey(value: string | null | undefined): string {
   if (normalized.includes('les') || normalized.includes('read')) return 'lesen'
   if (normalized.includes('schreib') || normalized.includes('writ')) return 'schreiben'
   if (normalized.includes('sprech') || normalized.includes('speak')) return 'sprechen'
+  if (normalized.includes('tutor')) return 'ai-tutor'
   return normalized
 }
 
@@ -321,6 +352,8 @@ function App() {
   const targetLevelRequest = useRef(0)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [deckWordCount, setDeckWordCount] = useState<number | null>(null)
+  const [wordLookupStats, setWordLookupStats] = useState<WordLookupStats>({})
+  const wordLookupStatsRef = useRef<WordLookupStats>({})
   const [activities, setActivities] = useState<Activity[]>([])
   const [activePage, setActivePage] = useState(getStoredActivePage)
   const [loading, setLoading] = useState(Boolean(supabase))
@@ -333,6 +366,11 @@ function App() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [today] = useState(() => new Date())
+  const [yesterdayKey] = useState(() => {
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    return getLocalDateKey(yesterday)
+  })
   const [packId, setPackId] = useState(getPackIdFromPath)
 
   useEffect(() => {
@@ -365,6 +403,9 @@ function App() {
       setLoadingProfile(Boolean(nextUser))
       setProfile(null)
       setDeckWordCount(null)
+      const nextLookupStats = nextUser ? readWordLookupStats(nextUser.id) : {}
+      wordLookupStatsRef.current = nextLookupStats
+      setWordLookupStats(nextLookupStats)
       setActivities([])
       setOnboardingOpen(false)
       setError('')
@@ -465,6 +506,25 @@ function App() {
     0,
   )
   const dailyProgressPercent = Math.round((dailyProgressCount / dailyGoalTotal) * 100)
+  const lookupsToday = wordLookupStats[getLocalDateKey()] ?? 0
+  const lookupsYesterday = wordLookupStats[yesterdayKey] ?? 0
+
+  function recordWordLookup() {
+    if (!user) return
+    const todayKey = getLocalDateKey()
+    const nextStats = {
+      ...wordLookupStatsRef.current,
+      [todayKey]: (wordLookupStatsRef.current[todayKey] ?? 0) + 1,
+    }
+    const prunedStats = Object.fromEntries(Object.entries(nextStats).sort(([first], [second]) => first.localeCompare(second)).slice(-90))
+    wordLookupStatsRef.current = prunedStats
+    setWordLookupStats(prunedStats)
+    try {
+      localStorage.setItem(wordLookupStatsKey(user.id), JSON.stringify(prunedStats))
+    } catch (reason) {
+      console.warn('Word lookup stats could not be saved to local storage.', reason)
+    }
+  }
 
   const readiness = useMemo(() => {
     return studyModules.map((module) => {
@@ -806,6 +866,13 @@ function App() {
         </header>
 
         <div className="content">
+          <section className="learning-stats-bar" aria-label="Persönliche Lernstatistik">
+            <div><span>Suchanfragen gestern</span><strong>{lookupsYesterday}</strong></div>
+            <div><span>Suchanfragen heute</span><strong>{lookupsToday}</strong></div>
+            <div><span>Im Wortschatz</span><strong>{currentWords}</strong></div>
+            <div><span>Fortschritt heute</span><strong>{dailyProgressCount}/{dailyGoalTotal} · {dailyProgressPercent}%</strong></div>
+            <small>Suchanfragen werden lokal in diesem Browser gezählt.</small>
+          </section>
           {error && <div className="notice" role="alert">{error}</div>}
           {notice && <div className="notice success-notice" role="status">{notice}</div>}
           <Suspense fallback={<div className="module-empty"><span className="spinner" /> Lernbereich wird geladen …</div>}>
@@ -857,8 +924,8 @@ function App() {
               client={supabase}
               userId={user.id}
               targetLevel={targetLevel}
-              onTargetLevelChange={changeTargetLevel}
               onDeckCountChange={setDeckWordCount}
+              onWordLookup={recordWordLookup}
               onError={setError}
               onActivity={addActivity}
             />
@@ -871,7 +938,13 @@ function App() {
           ) : activePage === 'Sprechen' ? (
             <SpeakingPage key={`${user.id}-${targetLevel}`} client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
           ) : activePage === 'AI Tutor' ? (
-            <AiTutorPage key={`${user.id}-${targetLevel}`} client={supabase} targetLevel={targetLevel} onError={setError} />
+            <AiTutorPage
+              key={user.id}
+              client={supabase}
+              userId={user.id}
+              onError={setError}
+              onActivity={addActivity}
+            />
           ) : activePage === 'Mini-Test' ? (
             <MiniTestPage client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
           ) : activePage === 'Freundesraum' ? (
