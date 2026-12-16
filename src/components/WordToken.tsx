@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, BookOpen, Check, LoaderCircle, Volume2, X } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getErrorMessage } from '../lib/error-message'
 import { lookupWord, type WordEntry } from '../lib/word-data'
 import { speakGerman } from '../lib/speech'
 import {
@@ -22,18 +23,30 @@ type WordTokenProps = {
 }
 
 export function WordVisual({ entry, className = '' }: { entry: WordEntry; className?: string }) {
-  const [videoFailed, setVideoFailed] = useState(false)
-  if (entry.videoUrl && !videoFailed) {
+  const [failedVideoUrl, setFailedVideoUrl] = useState<string>()
+  const [failedImageUrl, setFailedImageUrl] = useState<string>()
+  if (entry.videoUrl && failedVideoUrl !== entry.videoUrl) {
     return (
       <video
         className={`word-visual ${className}`}
         src={entry.videoUrl}
+        poster={entry.imageUrl}
         autoPlay
         loop
         muted
         playsInline
         aria-label={`Visuelles Beispiel für ${entry.word}`}
-        onError={() => setVideoFailed(true)}
+        onError={() => setFailedVideoUrl(entry.videoUrl)}
+      />
+    )
+  }
+  if (entry.imageUrl && failedImageUrl !== entry.imageUrl) {
+    return (
+      <img
+        className={`word-visual ${className}`}
+        src={entry.imageUrl}
+        alt={`Illustration für ${entry.word}`}
+        onError={() => setFailedImageUrl(entry.imageUrl)}
       />
     )
   }
@@ -67,16 +80,20 @@ export function SpeakButton({
 
   function play() {
     if (audioUrl) {
-        const audio = new Audio(audioUrl)
-        setPlaying(true)
+      const audio = new Audio(audioUrl)
+      let fallbackStarted = false
+      const useSpeechFallback = () => {
+        if (fallbackStarted) return
+        fallbackStarted = true
+        setPlaying(false)
+        speakGerman(text)
+      }
+      audio.onended = () => setPlaying(false)
+      audio.onerror = useSpeechFallback
+      setPlaying(true)
       void audio.play().then(
-        () => {
-          audio.onended = () => setPlaying(false)
-        },
-        () => {
-          setPlaying(false)
-          speakGerman(text)
-        },
+        () => undefined,
+        useSpeechFallback,
       )
       return
     }
@@ -197,7 +214,7 @@ export function WordToken({
         }
         setSavedWordStatus({ word: deckCheckWord, saved: Boolean(data) })
       }, (reason: unknown) => {
-        if (active) onError(`Deck-Status konnte nicht geladen werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+        if (active) onError(`Deck-Status konnte nicht geladen werden: ${getErrorMessage(reason)}`)
       })
     return () => {
       active = false
@@ -208,7 +225,7 @@ export function WordToken({
     try {
       return await loadVocabCacheEntry(client, word, targetLevel)
     } catch (reason) {
-      onError(`Wörterbuch-Cache konnte nicht geladen werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+      onError(`Wörterbuch-Cache konnte nicht geladen werden: ${getErrorMessage(reason)}`)
       return null
     }
   }
@@ -255,7 +272,7 @@ export function WordToken({
       return found
     } catch (reason) {
       setTranslationResolved(true)
-      onError(`„${word}“ konnte nicht nachgeschlagen werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+      onError(`„${word}“ konnte nicht nachgeschlagen werden: ${getErrorMessage(reason)}`)
       return undefined
     } finally {
       setLoading(false)
@@ -303,7 +320,7 @@ export function WordToken({
       if (found.meaning) storeTranslation(word, found.meaning)
       return found
     } catch (reason) {
-      onError(`„${word}“ konnte nicht nachgeschlagen werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+      onError(`„${word}“ konnte nicht nachgeschlagen werden: ${getErrorMessage(reason)}`)
       return undefined
     } finally {
       setLoading(false)
@@ -318,12 +335,12 @@ export function WordToken({
     void client.from('touched_items').insert({ user_id: userId, word }).then(({ error }) => {
       if (error) onError(`Wortaufruf konnte nicht gespeichert werden: ${error.message}`)
     }, (reason: unknown) => {
-      onError(`Wortaufruf konnte nicht gespeichert werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+      onError(`Wortaufruf konnte nicht gespeichert werden: ${getErrorMessage(reason)}`)
     })
     void client.from('touched_items').update({ pass_count: 0 }).eq('user_id', userId).eq('word', word).then(({ error }) => {
       if (error) onError(`Wiederholungsserie konnte nicht zurückgesetzt werden: ${error.message}`)
     }, (reason: unknown) => {
-      onError(`Wiederholungsserie konnte nicht zurückgesetzt werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+      onError(`Wiederholungsserie konnte nicht zurückgesetzt werden: ${getErrorMessage(reason)}`)
     })
   }
 
@@ -390,7 +407,7 @@ export function WordToken({
       setSavedWordStatus({ word: entry.word, saved: true })
       setSavedMessage(added ? 'Zum Deck hinzugefügt.' : 'Dieses Wort ist bereits in deinem Deck.')
     } catch (reason) {
-      onError(`Wort konnte nicht zum Deck hinzugefügt werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+      onError(`Wort konnte nicht zum Deck hinzugefügt werden: ${getErrorMessage(reason)}`)
     } finally {
       setSaving(false)
     }
@@ -406,7 +423,7 @@ export function WordToken({
         storeTranslation(relatedWord, found.meaning)
       }
     } catch (reason) {
-      onError(`„${relatedWord}“ konnte nicht nachgeschlagen werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+      onError(`„${relatedWord}“ konnte nicht nachgeschlagen werden: ${getErrorMessage(reason)}`)
     } finally {
       setLoading(false)
     }

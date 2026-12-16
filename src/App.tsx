@@ -54,8 +54,14 @@ type Activity = {
 }
 
 type WordLookupStats = Record<string, number>
+type WordLookupHistory = Record<string, string[]>
+
 function wordLookupStatsKey(userId: string): string {
   return `deutsch-studio-word-lookups:${userId}`
+}
+
+function wordLookupHistoryKey(userId: string): string {
+  return `deutsch-studio-word-lookup-history:${userId}`
 }
 
 function readWordLookupStats(userId: string): WordLookupStats {
@@ -77,6 +83,32 @@ function readWordLookupStats(userId: string): WordLookupStats {
     )
   } catch (reason) {
     console.warn('Word lookup stats could not be restored from local storage.', reason)
+    return {}
+  }
+}
+
+function readWordLookupHistory(userId: string): WordLookupHistory {
+  try {
+    const stored = localStorage.getItem(wordLookupHistoryKey(userId))
+    if (!stored) return {}
+    const parsed: unknown = JSON.parse(stored)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return Object.fromEntries(
+      Object.entries(parsed)
+        .filter((entry): entry is [string, string[]] =>
+          /^\d{4}-\d{2}-\d{2}$/u.test(entry[0]) &&
+          Array.isArray(entry[1]) &&
+          entry[1].every((word) => typeof word === 'string'),
+        )
+        .map(([date, words]): [string, string[]] => [
+          date,
+          [...new Set(words.map((word) => word.trim().toLocaleLowerCase('de-DE')))],
+        ])
+        .sort(([first], [second]) => first.localeCompare(second))
+        .slice(-90),
+    )
+  } catch (reason) {
+    console.warn('Word lookup history could not be restored from local storage.', reason)
     return {}
   }
 }
@@ -354,6 +386,7 @@ function App() {
   const [deckWordCount, setDeckWordCount] = useState<number | null>(null)
   const [wordLookupStats, setWordLookupStats] = useState<WordLookupStats>({})
   const wordLookupStatsRef = useRef<WordLookupStats>({})
+  const wordLookupHistoryRef = useRef<WordLookupHistory>({})
   const [activities, setActivities] = useState<Activity[]>([])
   const [activePage, setActivePage] = useState(getStoredActivePage)
   const [loading, setLoading] = useState(Boolean(supabase))
@@ -406,6 +439,7 @@ function App() {
       const nextLookupStats = nextUser ? readWordLookupStats(nextUser.id) : {}
       wordLookupStatsRef.current = nextLookupStats
       setWordLookupStats(nextLookupStats)
+      wordLookupHistoryRef.current = nextUser ? readWordLookupHistory(nextUser.id) : {}
       setActivities([])
       setOnboardingOpen(false)
       setError('')
@@ -509,9 +543,23 @@ function App() {
   const lookupsToday = wordLookupStats[getLocalDateKey()] ?? 0
   const lookupsYesterday = wordLookupStats[yesterdayKey] ?? 0
 
-  function recordWordLookup() {
+  function recordWordLookup(word: string) {
     if (!user) return
     const todayKey = getLocalDateKey()
+    const normalizedWord = word.trim().toLocaleLowerCase('de-DE')
+    if (!normalizedWord) return
+    const todayWords = wordLookupHistoryRef.current[todayKey] ?? []
+    if (todayWords.includes(normalizedWord)) return
+
+    const nextHistory = {
+      ...wordLookupHistoryRef.current,
+      [todayKey]: [...todayWords, normalizedWord],
+    }
+    const prunedHistory = Object.fromEntries(
+      Object.entries(nextHistory).sort(([first], [second]) => first.localeCompare(second)).slice(-90),
+    )
+    wordLookupHistoryRef.current = prunedHistory
+
     const nextStats = {
       ...wordLookupStatsRef.current,
       [todayKey]: (wordLookupStatsRef.current[todayKey] ?? 0) + 1,
@@ -521,8 +569,9 @@ function App() {
     setWordLookupStats(prunedStats)
     try {
       localStorage.setItem(wordLookupStatsKey(user.id), JSON.stringify(prunedStats))
+      localStorage.setItem(wordLookupHistoryKey(user.id), JSON.stringify(prunedHistory))
     } catch (reason) {
-      console.warn('Word lookup stats could not be saved to local storage.', reason)
+      console.warn('Word lookup statistics could not be saved to local storage.', reason)
     }
   }
 
@@ -871,7 +920,7 @@ function App() {
             <div><span>Suchanfragen heute</span><strong>{lookupsToday}</strong></div>
             <div><span>Im Wortschatz</span><strong>{currentWords}</strong></div>
             <div><span>Fortschritt heute</span><strong>{dailyProgressCount}/{dailyGoalTotal} · {dailyProgressPercent}%</strong></div>
-            <small>Suchanfragen werden lokal in diesem Browser gezählt.</small>
+            <small>Jedes unterschiedliche Wort wird pro Tag einmal gezählt.</small>
           </section>
           {error && <div className="notice" role="alert">{error}</div>}
           {notice && <div className="notice success-notice" role="status">{notice}</div>}

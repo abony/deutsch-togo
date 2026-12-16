@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { GermanText, SpeakButton, WordVisual } from '../../components/WordToken'
+import { getErrorMessage } from '../../lib/error-message'
 import {
   cacheWordEntry,
   generateWordExample,
@@ -59,7 +60,7 @@ type VocabularyPageProps = {
   userId: string
   targetLevel: string
   onDeckCountChange: (count: number) => void
-  onWordLookup: () => void
+  onWordLookup: (word: string) => void
   onError: (message: string) => void
   onActivity: (activity: StudyActivity) => void
 }
@@ -92,19 +93,8 @@ function readVocabularySession(userId: string): VocabularySessionState {
   }
 }
 
-function getErrorMessage(reason: unknown): string {
-  if (reason instanceof Error) return reason.message
-  if (reason && typeof reason === 'object') {
-    const error = reason as Record<string, unknown>
-    const parts = [
-      typeof error.message === 'string' ? error.message : '',
-      typeof error.details === 'string' ? `Details: ${error.details}` : '',
-      typeof error.hint === 'string' ? `Hint: ${error.hint}` : '',
-      typeof error.code === 'string' ? `Code: ${error.code}` : '',
-    ].filter(Boolean)
-    return parts.length ? parts.join(' ') : 'Unbekannter Fehler ohne Fehlermeldung.'
-  }
-  return String(reason)
+function exampleKey(example: WordExample): string {
+  return example.german.trim().toLocaleLowerCase('de-DE')
 }
 
 function entryToDeckRecord(entry: WordEntry, userId: string, targetLevel: string) {
@@ -249,7 +239,7 @@ export default function VocabularyPage({
   ) => {
     const word = value.trim()
     if (!word) return
-    onWordLookup()
+    onWordLookup(word)
     const currentRequest = ++requestId.current
     setLookupLoading(true)
     setLookupError('')
@@ -349,23 +339,42 @@ export default function VocabularyPage({
         : result.exampleGerman
           ? [{ german: result.exampleGerman, english: result.exampleEnglish }]
           : []
+      const uniqueCurrentExamples = Array.from(
+        new Map(currentExamples.map((example) => [exampleKey(example), example])).values(),
+      )
       const incomingExamples = updated?.examples?.length
         ? updated.examples
         : updated?.exampleGerman
           ? [{ german: updated.exampleGerman, english: updated.exampleEnglish }]
           : []
-      const seen = new Set(currentExamples.map((example) => example.german.trim().toLocaleLowerCase('de-DE')))
+      const seen = new Set(uniqueCurrentExamples.map(exampleKey))
       const newExamples = incomingExamples.filter(
-        (example) => !seen.has(example.german.trim().toLocaleLowerCase('de-DE')),
+        (example) => {
+          const key = exampleKey(example)
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        },
       )
       if (!newExamples.length) {
-        newExamples.push(await generateWordExample(client, result.word, result.meaning, targetLevel, currentExamples))
+        const generatedExample = await generateWordExample(
+          client,
+          result.word,
+          result.meaning,
+          targetLevel,
+          uniqueCurrentExamples,
+        )
+        if (seen.has(exampleKey(generatedExample))) {
+          setExampleMessage('Es wurde kein neues Beispiel erstellt. Das vorhandene Beispiel bleibt unverändert.')
+          return
+        }
+        newExamples.push(generatedExample)
       }
-      const examples = [...currentExamples, ...newExamples]
+      const examples = [...uniqueCurrentExamples, ...newExamples]
       const updatedResult = { ...result, examples }
       cacheWordEntry(updatedResult, targetLevel, lookupDirection)
       setResult(updatedResult)
-      setExampleIndex(currentExamples.length)
+      setExampleIndex(uniqueCurrentExamples.length)
     } catch (reason) {
       setExampleMessage(`Weiteres Beispiel konnte nicht geladen werden: ${getErrorMessage(reason)}`)
     } finally {
@@ -432,7 +441,6 @@ export default function VocabularyPage({
     } catch (reason) {
       const message = `Wörter konnten nicht gespeichert werden: ${getErrorMessage(reason)}`
       setLookupError(message)
-      onError(message)
     }
   }
 
