@@ -28,6 +28,7 @@ const ListeningPage = lazy(() => import('./features/listening/ListeningPage'))
 const ReadingPage = lazy(() => import('./features/reading/ReadingPage'))
 const WritingPage = lazy(() => import('./features/writing/WritingPage'))
 const SpeakingPage = lazy(() => import('./features/speaking/SpeakingPage'))
+const AiTutorPage = lazy(() => import('./features/tutor/AiTutorPage'))
 const MiniTestPage = lazy(() => import('./features/testing/MiniTestPage'))
 const FriendsRoomPage = lazy(() => import('./features/friends/FriendsRoomPage'))
 const SharePackButton = lazy(() => import('./features/sharing/SharePackButton'))
@@ -96,6 +97,7 @@ const navigation: NavItem[] = [
   { label: 'Lesen', icon: BookOpen, group: 'practice' },
   { label: 'Schreiben', icon: PenLine, group: 'practice' },
   { label: 'Sprechen', icon: Mic2, group: 'practice' },
+  { label: 'AI Tutor', icon: Sparkles, group: 'practice' },
   { label: 'Mini-Test', icon: ClipboardList, group: 'practice' },
   { label: 'Freundesraum', icon: UsersRound, group: 'practice' },
 ]
@@ -318,6 +320,7 @@ function App() {
   const userIdRef = useRef<string | null>(null)
   const targetLevelRequest = useRef(0)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [deckWordCount, setDeckWordCount] = useState<number | null>(null)
   const [activities, setActivities] = useState<Activity[]>([])
   const [activePage, setActivePage] = useState(getStoredActivePage)
   const [loading, setLoading] = useState(Boolean(supabase))
@@ -361,6 +364,7 @@ function App() {
       setUser(nextUser)
       setLoadingProfile(Boolean(nextUser))
       setProfile(null)
+      setDeckWordCount(null)
       setActivities([])
       setOnboardingOpen(false)
       setError('')
@@ -388,7 +392,7 @@ function App() {
     let active = true
 
     async function loadUserData() {
-      const [profileResult, activityResult] = await Promise.all([
+      const [profileResult, activityResult, deckCountResult] = await Promise.all([
         supabase!
           .from('profiles')
           .select('*')
@@ -400,6 +404,10 @@ function App() {
           .eq('user_id', user!.id)
           .gte('created_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString())
           .order('created_at', { ascending: false }),
+        supabase!
+          .from('user_deck')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user!.id),
       ])
 
       if (!active) return
@@ -422,6 +430,15 @@ function App() {
         )
       } else {
         setActivities((activityResult.data ?? []) as Activity[])
+      }
+      if (deckCountResult.error) {
+        setError((current) =>
+          current
+            ? `${current} · Wortschatzzahl konnte nicht geladen werden: ${deckCountResult.error.message}`
+            : `Wortschatzzahl konnte nicht geladen werden: ${deckCountResult.error.message}`,
+        )
+      } else {
+        setDeckWordCount(deckCountResult.count ?? 0)
       }
       setLoadingProfile(false)
     }
@@ -660,7 +677,7 @@ function App() {
   const currentLevel = profile?.current_level ?? 'A1'
   const targetLevel = profile?.target_level ?? 'A2'
   const examDate = getExamDate(profile)
-  const currentWords = Number(profile?.words_learned ?? 0)
+  const currentWords = deckWordCount ?? Number(profile?.words_learned ?? 0)
   const targetWords = levelVocabulary[targetLevel]
   const totalDays = examDate
     ? Math.max(
@@ -841,6 +858,7 @@ function App() {
               userId={user.id}
               targetLevel={targetLevel}
               onTargetLevelChange={changeTargetLevel}
+              onDeckCountChange={setDeckWordCount}
               onError={setError}
               onActivity={addActivity}
             />
@@ -852,6 +870,8 @@ function App() {
             <WritingPage client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
           ) : activePage === 'Sprechen' ? (
             <SpeakingPage key={`${user.id}-${targetLevel}`} client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
+          ) : activePage === 'AI Tutor' ? (
+            <AiTutorPage key={`${user.id}-${targetLevel}`} client={supabase} targetLevel={targetLevel} onError={setError} />
           ) : activePage === 'Mini-Test' ? (
             <MiniTestPage client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
           ) : activePage === 'Freundesraum' ? (
