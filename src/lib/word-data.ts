@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { edgeFunctionErrorMessage } from './edge-function-error'
 
-export type WordExample = { german: string; english?: string }
+export type WordExample = { german: string; english?: string; source?: 'ai' }
 export type LookupDirection = 'de-en' | 'en-de'
 
 export type WordEntry = {
@@ -176,4 +176,52 @@ export async function lookupWord(
     })
   if (!options.refreshExample) lookupCache.set(cacheKey, request)
   return request
+}
+
+export async function generateWordExample(
+  client: SupabaseClient,
+  word: string,
+  meaning?: string,
+  existingExamples: WordExample[] = [],
+): Promise<WordExample> {
+  const excludedExamples = existingExamples.map((example) => example.german).filter(Boolean)
+  const { data, error } = await client.functions.invoke('ai-tutor', {
+    body: {
+      mode: 'sprechen-roleplay',
+      targetLevel: 'Any',
+      payload: {
+        scenario: [
+          'Generate one natural German example sentence for a German learner.',
+          'Use any CEFR level and do not restrict the sentence to A1, A2, B1, or B2.',
+          'Return exactly two lines: DE: <German sentence> and EN: <natural English translation>.',
+          `Use the exact German word or phrase "${word}" in the German sentence.`,
+          meaning ? `The word means: ${meaning}.` : '',
+          excludedExamples.length
+            ? `Do not repeat or closely paraphrase these existing sentences: ${excludedExamples.join(' | ')}.`
+            : '',
+        ].filter(Boolean).join(' '),
+        messages: [{ role: 'user', content: `Create a new example using "${word}".` }],
+      },
+    },
+  })
+  if (error) throw new Error(await edgeFunctionErrorMessage(error))
+
+  const root = asRecord(data) ?? {}
+  const nested = ['result', 'data', 'response'].map((key) => asRecord(root[key])).find(Boolean)
+  const response = text(firstValue(nested ?? root, 'reply_de', 'reply_en', 'reply', 'response', 'message'))
+  if (!response) throw new Error('Der Tutor hat kein Beispielsatz-Format zurückgegeben.')
+
+  const german = response.match(/^\s*(?:DE|Deutsch|German)\s*:\s*(.+)$/imu)?.[1]?.trim() ??
+    response.split(/\r?\n/u).find((line) => line.trim())?.replace(/^\s*[-*]\s*/u, '').trim()
+  const english = response.match(/^\s*(?:EN|English|Englisch)\s*:\s*(.+)$/imu)?.[1]?.trim()
+  if (!german || !german.toLocaleLowerCase('de-DE').includes(word.toLocaleLowerCase('de-DE'))) {
+    throw new Error(`Das erzeugte Beispiel enthält „${word}“ nicht eindeutig.`)
+  }
+
+  return { german, ...(english ? { english } : {}), source: 'ai' }
+}
+
+export function cacheWordEntry(entry: WordEntry, targetLevel: string, direction: LookupDirection = 'de-en'): void {
+  const cacheKey = `${direction}:${targetLevel}:${entry.word.toLocaleLowerCase('de-DE')}`
+  lookupCache.set(cacheKey, Promise.resolve(entry))
 }
