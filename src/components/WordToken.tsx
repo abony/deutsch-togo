@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowRight, BookOpen, Check, LoaderCircle, Volume2, X } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getErrorMessage } from '../lib/error-message'
@@ -184,6 +185,10 @@ export function WordToken({
   const [translationResolved, setTranslationResolved] = useState(Boolean(knownEntry?.meaning))
   const tooltipId = useId()
   const hoverTimer = useRef<number | null>(null)
+  const closeTimer = useRef<number | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const tooltipRef = useRef<HTMLSpanElement>(null)
+  const [tooltipPosition, setTooltipPosition] = useState({ left: 8, top: 8 })
   const lastTouchAt = useRef(0)
   const deckCheckWord = entry?.word ?? word
   const alreadySaved = savedWordStatus?.word === deckCheckWord && savedWordStatus.saved
@@ -196,6 +201,75 @@ export function WordToken({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [drawerOpen])
+
+  useLayoutEffect(() => {
+    if (!tooltipOpen) return
+    const trigger = triggerRef.current
+    const tooltip = tooltipRef.current
+    if (!trigger || !tooltip) return
+
+    const updatePosition = () => {
+      const anchor = trigger.getBoundingClientRect()
+      const tooltipBox = tooltip.getBoundingClientRect()
+      const viewport = window.visualViewport
+      const viewportLeft = viewport?.offsetLeft ?? 0
+      const viewportTop = viewport?.offsetTop ?? 0
+      const viewportWidth = viewport?.width ?? window.innerWidth
+      const viewportHeight = viewport?.height ?? window.innerHeight
+      const gap = 8
+      const margin = 8
+      const centeredLeft = anchor.left + (anchor.width - tooltipBox.width) / 2
+      const centeredTop = anchor.top + (anchor.height - tooltipBox.height) / 2
+      const candidates = [
+        { left: centeredLeft, top: anchor.top - tooltipBox.height - gap },
+        { left: centeredLeft, top: anchor.bottom + gap },
+        { left: anchor.left - tooltipBox.width - gap, top: centeredTop },
+        { left: anchor.right + gap, top: centeredTop },
+      ].map(({ left, top }) => ({
+        left: Math.min(Math.max(viewportLeft + margin, left), viewportLeft + viewportWidth - tooltipBox.width - margin),
+        top: Math.min(Math.max(viewportTop + margin, top), viewportTop + viewportHeight - tooltipBox.height - margin),
+      }))
+      const obstacles = Array.from(document.querySelectorAll<HTMLElement>(
+        '.listening-subtitle-panel, .listening-scene-step, .telc-gap-row select',
+      )).filter((element) => element.getClientRects().length > 0)
+      const ranked = candidates.map((candidate, index) => {
+        let collisions = 0
+        let overlapArea = 0
+        for (const obstacle of obstacles) {
+          const rect = obstacle.getBoundingClientRect()
+          const width = Math.max(0, Math.min(candidate.left + tooltipBox.width, rect.right) - Math.max(candidate.left, rect.left))
+          const height = Math.max(0, Math.min(candidate.top + tooltipBox.height, rect.bottom) - Math.max(candidate.top, rect.top))
+          const area = width * height
+          if (area > 0) collisions += 1
+          overlapArea += area
+        }
+        return { ...candidate, collisions, overlapArea, index }
+      })
+      ranked.sort((first, second) =>
+        first.collisions - second.collisions ||
+        first.overlapArea - second.overlapArea ||
+        first.index - second.index,
+      )
+      const position = ranked[0]
+      if (!position || position.collisions > 0) {
+        setTooltipOpen(false)
+        return
+      }
+      setTooltipPosition({ left: position.left, top: position.top })
+    }
+
+    updatePosition()
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    window.visualViewport?.addEventListener('resize', updatePosition)
+    window.visualViewport?.addEventListener('scroll', updatePosition)
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+      window.visualViewport?.removeEventListener('resize', updatePosition)
+      window.visualViewport?.removeEventListener('scroll', updatePosition)
+    }
+  }, [loading, shortTranslation, tooltipOpen])
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -345,6 +419,10 @@ export function WordToken({
   }
 
   async function openTooltip() {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = null
+    }
     if (tooltipOpen) return
     setTooltipOpen(true)
     recordTouch()
@@ -355,10 +433,26 @@ export function WordToken({
     }, 300)
   }
 
+  function scheduleTooltipClose() {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current)
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null
+      setTooltipOpen(false)
+      if (hoverTimer.current !== null) {
+        window.clearTimeout(hoverTimer.current)
+        hoverTimer.current = null
+      }
+    }, 180)
+  }
+
   async function openDrawer() {
     if (hoverTimer.current !== null) {
       window.clearTimeout(hoverTimer.current)
       hoverTimer.current = null
+    }
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current)
+      closeTimer.current = null
     }
     setTooltipOpen(false)
     setDrawerOpen(true)
@@ -431,6 +525,7 @@ export function WordToken({
 
   useEffect(() => () => {
     if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current)
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current)
   }, [])
 
   const detailExamples = entry?.examples?.length
@@ -444,13 +539,7 @@ export function WordToken({
       <span
         className="word-token"
         onMouseEnter={() => void openTooltip()}
-        onMouseLeave={() => {
-          setTooltipOpen(false)
-          if (hoverTimer.current !== null) {
-            window.clearTimeout(hoverTimer.current)
-            hoverTimer.current = null
-          }
-        }}
+        onMouseLeave={scheduleTooltipClose}
         onFocus={() => void openTooltip()}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -459,10 +548,15 @@ export function WordToken({
               window.clearTimeout(hoverTimer.current)
               hoverTimer.current = null
             }
+            if (closeTimer.current !== null) {
+              window.clearTimeout(closeTimer.current)
+              closeTimer.current = null
+            }
           }
         }}
       >
         <button
+          ref={triggerRef}
           type="button"
           className={`word-token-trigger ${status ? `token-${status}` : ''}`}
           aria-label={`Wortdetails öffnen: ${word}`}
@@ -472,19 +566,31 @@ export function WordToken({
         >
           {word}
         </button>
-        {tooltipOpen && (
-          <span className="word-tooltip" role="tooltip" id={tooltipId}>
-            {loading ? (
-              <LoaderCircle size={14} className="word-spin" />
-            ) : (
-              <>
-                <span className="tooltip-meaning">{word} — {shortTranslation || (translationResolved ? 'Keine Übersetzung verfügbar' : 'Übersetzung wird gesucht …')}</span>
-                <button type="button" className="tooltip-details" onClick={() => void openDrawer()}>Details <ArrowRight size={12} /></button>
-              </>
-            )}
-          </span>
-        )}
       </span>
+
+      {tooltipOpen && createPortal(
+        <span
+          ref={tooltipRef}
+          className="word-tooltip"
+          role="tooltip"
+          id={tooltipId}
+          style={{ left: tooltipPosition.left, top: tooltipPosition.top }}
+          onMouseEnter={() => {
+            if (closeTimer.current !== null) {
+              window.clearTimeout(closeTimer.current)
+              closeTimer.current = null
+            }
+          }}
+          onMouseLeave={scheduleTooltipClose}
+        >
+          {loading ? (
+            <LoaderCircle size={14} className="word-spin" />
+          ) : (
+            <span className="tooltip-meaning">{word} — {shortTranslation || (translationResolved ? 'Keine Übersetzung verfügbar' : 'Übersetzung wird gesucht …')}</span>
+          )}
+        </span>,
+        document.body,
+      )}
 
       {drawerOpen && (
         <div className="word-drawer-backdrop" onMouseDown={() => setDrawerOpen(false)}>
