@@ -1,0 +1,459 @@
+{
+  "examProvider": "telc",
+  "level": "B2",
+  "examTitle": "telc Deutsch B2",
+  "scoring": {
+    "totalPoints": 300,
+    "passTotal": 180,
+    "written": {
+      "max": 225,
+      "passMin": 135,
+      "note": "Lesen (75) + Sprachbausteine (30) + Hören (75) + Schreiben (45) count as one combined 225-point block."
+    },
+    "oral": {
+      "max": 75,
+      "passMin": 45,
+      "note": "Präsentation + Diskussion + Problemlösung (independent 60% threshold; 12-month partial retake rule applies)."
+    }
+  },
+  "timingsMinutes": {
+    "lesenUndSprachbausteine": 90,
+    "hoeren": 20,
+    "schreiben": 30,
+    "sprechenPrep": 20,
+    "sprechenExam": 15
+  },
+  "sectionVocabulary": {
+    "leseverstehen": {
+      "label": "Leseverstehen (Teil 1–3: Abstract Texts, Popular Science, Info-Texts)",
+      "words": [
+        {
+          "id": "b2-les-1",
+          "word": "die Voraussetzung",
+          "plural": "die Voraussetzungen",
+          "meaning": "prerequisite / requirement",
+          "example": "Gute Deutschkenntnisse sind eine wichtige Voraussetzung für das Praktikum.",
+          "telcTrap": "Critical in Teil 3 matching conditions (age, certificate, deadline)."
+        },
+        {
+          "id": "b2-les-2",
+          "word": "beeinflussen",
+          "forms": "beeinflusst, beeinflusste, hat beeinflusst",
+          "meaning": "to influence",
+          "example": "Schlafmangel kann die Konzentrationsfähigkeit erheblich beeinflussen.",
+          "telcTrap": "Often paraphrased as 'Auswirkungen haben auf' in Teil 2."
+        },
+        {
+          "id": "b2-les-3",
+          "word": "die Erkenntnis",
+          "plural": "die Erkenntnisse",
+          "meaning": "finding / insight (scientific)",
+          "example": "Neue wissenschaftliche Erkenntnisse zeigen einen klaren Zusammenhang.",
+          "telcTrap": "Very common in Teil 2 popular-science articles."
+        },
+        {
+          "id": "b2-les-4",
+          "word": "umstritten",
+          "forms": "Adj.",
+          "meaning": "controversial / disputed",
+          "example": "Die neue Maßnahme ist unter Experten weiterhin stark umstritten.",
+          "telcTrap": "Signals differing viewpoints — watch for MC distractors claiming consensus."
+        },
+        {
+          "id": "b2-les-5",
+          "word": "sich eignen (für + Akk.)",
+          "forms": "Reflexives Verb",
+          "meaning": "to be suitable for",
+          "example": "Dieser Kurs eignet sich besonders für Fortgeschrittene.",
+          "telcTrap": "Key filter in Teil 3 info-texts (beginner vs. advanced trap!)."
+        },
+        {
+          "id": "b2-les-6",
+          "word": "erforderlich",
+          "forms": "Adj.",
+          "meaning": "required / necessary",
+          "example": "Für die Einreise sind besondere Reisepapiere erforderlich.",
+          "telcTrap": "Synonym for 'notwendig' / 'nötig'."
+        }
+      ]
+    },
+    "sprachbausteine_grammatik": {
+      "label": "Sprachbausteine Teil 1 (B2 Grammar Cloze: a/b/c)",
+      "words": [
+        {
+          "id": "b2-sb1-1",
+          "word": "aufgrund / trotz / während (+ Genitiv)",
+          "forms": "Genitivpräpositionen",
+          "meaning": "due to / despite / during",
+          "example": "Trotz des schlechten Wetters fand die Veranstaltung im Freien statt.",
+          "telcTrap": "Always check the Genitive article: des / der."
+        },
+        {
+          "id": "b2-sb1-2",
+          "word": "indem",
+          "forms": "Modale Konjunktion",
+          "meaning": "by doing something",
+          "example": "Man spart Energie, indem man das Licht beim Verlassen des Raums ausschaltet.",
+          "telcTrap": "Don't confuse with 'während' or 'damit'."
+        },
+        {
+          "id": "b2-sb1-3",
+          "word": "zwar ..., aber",
+          "forms": "Zweiteiliger Konnektor",
+          "meaning": "admittedly ..., but",
+          "example": "Das Angebot klingt zwar attraktiv, aber die Nebenkosten sind zu hoch.",
+          "telcTrap": "If 'zwar' appears earlier in the sentence, 'aber/jedoch' is expected."
+        },
+        {
+          "id": "b2-sb1-4",
+          "word": "je ... desto / umso",
+          "forms": "Proportionale Konjunktion",
+          "meaning": "the more ..., the more ...",
+          "example": "Je früher man mit der Vorbereitung beginnt, desto sicherer fühlt man sich.",
+          "telcTrap": "'je'-clause sends verb to end; 'desto'-clause puts verb right after comparative."
+        },
+        {
+          "id": "b2-sb1-5",
+          "word": "sich lassen + Infinitiv",
+          "forms": "Passiv-Ersatzform",
+          "meaning": "can be done",
+          "example": "Dieses Problem lässt sich schnell lösen.",
+          "telcTrap": "Tested as an alternative to 'kann gelöst werden'."
+        },
+        {
+          "id": "b2-sb1-6",
+          "word": "Konjunktiv II Vergangenheit",
+          "forms": "hätte/wäre + Partizip II",
+          "meaning": "would have done (unreal past)",
+          "example": "Hätte ich das früher gewusst, hätte ich mich anders entschieden.",
+          "telcTrap": "Watch auxiliary choice (haben vs. sein) and modal double infinitive."
+        }
+      ]
+    },
+    "sprachbausteine_wortschatz": {
+      "label": "Sprachbausteine Teil 2 (15-Word Bank: Nomen-Verb & Formal Connectors)",
+      "words": [
+        {
+          "id": "b2-sb2-1",
+          "word": "in Kauf nehmen",
+          "forms": "Nomen-Verb-Verbindung",
+          "meaning": "to accept a downside / put up with",
+          "example": "Für eine günstigere Miete nehmen viele Pendler längere Fahrzeiten in Kauf.",
+          "telcTrap": "Frequent B2 lexical gap."
+        },
+        {
+          "id": "b2-sb2-2",
+          "word": "eine Entscheidung treffen",
+          "forms": "Nomen-Verb-Verbindung",
+          "meaning": "to make a decision",
+          "example": "Vor dem Vertragsabschluss sollte man keine vorschnelle Entscheidung treffen.",
+          "telcTrap": "Never 'machen' — always 'treffen'."
+        },
+        {
+          "id": "b2-sb2-3",
+          "word": "Rücksicht nehmen (auf + Akk.)",
+          "forms": "Nomen-Verb-Verbindung",
+          "meaning": "to show consideration for",
+          "example": "In einem Mehrfamilienhaus muss man auf die Nachbarn Rücksicht nehmen.",
+          "telcTrap": "Paired with 'auf' + Accusative."
+        },
+        {
+          "id": "b2-sb2-4",
+          "word": "darüber hinaus",
+          "forms": "Adverbiale Verbindung",
+          "meaning": "moreover / beyond that",
+          "example": "Darüber hinaus bietet das Unternehmen flexible Arbeitszeiten an.",
+          "telcTrap": "High-register connector for both Sprachbausteine 2 and Schreiben."
+        },
+        {
+          "id": "b2-sb2-5",
+          "word": "allerdings / jedoch",
+          "forms": "Adverb / Konjunktion",
+          "meaning": "however / though",
+          "example": "Das Konzept überzeugt; allerdings fehlt noch die Finanzierung.",
+          "telcTrap": "Signals contrast inside the sentence."
+        }
+      ]
+    },
+    "hoerverstehen": {
+      "label": "Hörverstehen (Teil 1–3 — PLAYED ONLY ONCE!)",
+      "words": [
+        {
+          "id": "b2-hoe-1",
+          "word": "die Umleitung",
+          "plural": "die Umleitungen",
+          "meaning": "detour / diversion",
+          "example": "Wegen Bauarbeiten ist eine Umleitung ausgeschildert.",
+          "telcTrap": "Common in Teil 1/3 traffic and public announcements."
+        },
+        {
+          "id": "b2-hoe-2",
+          "word": "die Tendenz",
+          "plural": "die Tendenzen",
+          "meaning": "trend / tendency",
+          "example": "Im Interview beschreibt die Expertin eine steigende Tendenz zum Homeoffice.",
+          "telcTrap": "Listen for implicit agreement/disagreement rather than exact words."
+        },
+        {
+          "id": "b2-hoe-3",
+          "word": "vermeiden",
+          "forms": "vermeidet, vermied, hat vermieden",
+          "meaning": "to avoid",
+          "example": "Durch bessere Planung lassen sich lange Wartezeiten vermeiden.",
+          "telcTrap": "Negation traps in R/F items!"
+        },
+        {
+          "id": "b2-hoe-4",
+          "word": "die Einschränkung",
+          "plural": "die Einschränkungen",
+          "meaning": "restriction / limitation",
+          "example": "Auf der Strecke kommt es heute zu erheblichen Einschränkungen.",
+          "telcTrap": "Synonym for Probleme/Störungen in announcements."
+        }
+      ]
+    },
+    "schreiben": {
+      "label": "Schriftlicher Ausdruck (Choose 1 of 2: Beschwerde OR Bitte um Informationen, ≥150w, 30 min)",
+      "words": [
+        {
+          "id": "b2-sch-1",
+          "word": "die Enttäuschung",
+          "plural": "die Enttäuschungen",
+          "meaning": "disappointment",
+          "example": "Zu meiner großen Enttäuschung entsprach das Zimmer nicht der Beschreibung.",
+          "telcTrap": "Gold phrase for telc B2 Beschwerde."
+        },
+        {
+          "id": "b2-sch-2",
+          "word": "die Rückerstattung",
+          "plural": "die Rückerstattung(en)",
+          "meaning": "refund / reimbursement",
+          "example": "Daher fordere ich eine anteilige Rückerstattung der Kursgebühren.",
+          "telcTrap": "Gives a concrete demand at the end of a complaint."
+        },
+        {
+          "id": "b2-sch-3",
+          "word": "bedauerlicherweise",
+          "forms": "Adverb",
+          "meaning": "regrettably / unfortunately",
+          "example": "Bedauerlicherweise entsprachen die Angaben in Ihrer Anzeige nicht der Wahrheit.",
+          "telcTrap": "Instant B2 register upgrade over 'leider'."
+        },
+        {
+          "id": "b2-sch-4",
+          "word": "auf etwas stoßen",
+          "forms": "stößt, stieß, ist gestoßen",
+          "meaning": "to come across (an ad/offer)",
+          "example": "Bei meiner Recherche bin ich auf Ihre vielversprechende Anzeige gestoßen.",
+          "telcTrap": "Classic high-scoring opening for 'Bitte um Informationen'."
+        }
+      ]
+    },
+    "sprechen": {
+      "label": "Mündliche Prüfung (Teil 1: Presentation, Teil 2: Discussion, Teil 3: Problem-Solving)",
+      "words": [
+        {
+          "id": "b2-spr-1",
+          "word": "der Standpunkt",
+          "plural": "die Standpunkte",
+          "meaning": "point of view / stance",
+          "example": "Ich vertrete den Standpunkt, dass Homeoffice die Produktivität steigern kann.",
+          "telcTrap": "Core vocabulary for Teil 2 Diskussion."
+        },
+        {
+          "id": "b2-spr-2",
+          "word": "einwenden",
+          "forms": "wendet ein, wandte ein, hat eingewandt",
+          "meaning": "to object / raise a counterpoint",
+          "example": "Dem möchte ich einwenden, dass der persönliche Austausch im Team fehlt.",
+          "telcTrap": "Shows diplomatic disagreement in Teil 2."
+        },
+        {
+          "id": "b2-spr-3",
+          "word": "der Kompromiss",
+          "plural": "die Kompromisse",
+          "meaning": "compromise",
+          "example": "Als Kompromiss schlage ich vor, dass wir das Budget aufteilen.",
+          "telcTrap": "Essential for Teil 3 Problemlösung."
+        }
+      ]
+    }
+  },
+  "templates": {
+    "schreiben": {
+      "format": "30 Minuten — Wähle 1 von 2 Aufgaben (Beschwerde ODER Bitte um Informationen), mind. 150 Wörter!",
+      "checklist": [
+        "In max. 2 Minuten entscheiden: Beschwerde oder Bitte um Informationen",
+        "Betreff + formelle Anrede (nach Komma klein weiterschreiben)",
+        "Bezug auf die Anzeige / Situation in der Einleitung",
+        "Alle geforderten Leitpunkte ausführlich abdecken (je 2–3 Sätze + Begründung)",
+        "B2-Strukturen einbauen: Konjunktiv II, Passiv, Genitiv, Nomen-Verb-Verbindungen",
+        "Klare Erwartung/Frist am Schluss + 'Mit freundlichen Grüßen'"
+      ],
+      "redemittel": {
+        "beschwerde": [
+          "In Ihrer Anzeige wurde versprochen, dass ... Bedauerlicherweise musste ich feststellen, dass ...",
+          "Besonders enttäuschend war für mich, dass ...",
+          "Aufgrund dieser erheblichen Mängel erwarte ich eine anteilige Rückerstattung / einen konkreten Lösungsvorschlag.",
+          "Sollte ich innerhalb von 14 Tagen keine zufriedenstellende Antwort erhalten, behalte ich mir weitere Schritte vor."
+        ],
+        "bitteUmInformationen": [
+          "Bei meiner Recherche bin ich auf Ihre vielversprechende Anzeige gestoßen.",
+          "Mir ist allerdings noch nicht ganz klar geworden, ob ...",
+          "Des Weiteren bräuchte ich genauere Informationen darüber, wie ...",
+          "Wäre es möglich, dass Sie mir vorab ein unverbindliches Informationspaket zusenden?"
+        ]
+      }
+    },
+    "sprechen": {
+      "teil1": {
+        "title": "Teil 1: Präsentation (ca. 1,5–2 Min. + kurze Fragen)",
+        "phrases": [
+          "Ich möchte heute kurz über ein Buch / einen Film / eine Reise sprechen, das/die mich sehr beeindruckt hat.",
+          "Besonders faszinierend fand ich daran, dass ...",
+          "Zusammenfassend kann ich sagen, dass ... Hast du dazu noch Fragen?"
+        ]
+      },
+      "teil2": {
+        "title": "Teil 2: Diskussion (Textgrundlage + Pro/Contra)",
+        "phrases": [
+          "In dem vorliegenden Text geht es um die Frage, ob ...",
+          "Da hast du einen wichtigen Punkt angesprochen, allerdings darf man nicht übersehen, dass ...",
+          "Einerseits spricht dafür, dass ..., andererseits sehe ich das Risiko, dass ...",
+          "Das mag in der Theorie stimmen, in der Praxis sieht es jedoch oft anders aus."
+        ]
+      },
+      "teil3": {
+        "title": "Teil 3: Problemlösung / Gemeinsam etwas planen",
+        "phrases": [
+          "Wir stehen vor der Aufgabe, ... zu organisieren. Lass uns zuerst die wichtigsten Punkte klären.",
+          "Wie wäre es, wenn wir als Kompromiss ...?",
+          "Damit bin ich einverstanden, vorausgesetzt, dass wir das Budget im Blick behalten."
+        ]
+      }
+    }
+  },
+  "sampleModelTest": {
+    "id": "telc-b2-mini-01",
+    "title": "telc Deutsch B2 — Starter Modelltest (Offline Ready)",
+    "sprachbausteineTeil1": {
+      "instruction": "Lesen Sie den folgenden Text und wählen Sie für jede Lücke die richtige Lösung (a, b oder c).",
+      "text": "Sehr geehrte Frau Weber,\n\n[1] des starken Interesses an unserem Nachhaltigkeitsprojekt möchten wir den ursprünglich geplanten Workshop in einen größeren Raum verlegen. [2] wir frühzeitig mit der Universität gesprochen haben, steht uns nun die Aula zur Verfügung.\n\nDas neue Konzept lässt [3] deutlich flexibler umsetzen, [4] die Teilnehmenden direkt in Kleingruppen an Fallstudien arbeiten. [5] mehr praktische Beispiele wir einbauen, desto nachhaltiger bleibt das Wissen im Gedächtnis.",
+      "questions": [
+        {
+          "gap": 1,
+          "options": {
+            "a": "Aufgrund",
+            "b": "Trotz",
+            "c": "Wegen dem"
+          },
+          "answer": "a",
+          "explanation": "'Aufgrund' + Genitiv ('des starken Interesses') expresses the cause cleanly."
+        },
+        {
+          "gap": 2,
+          "options": {
+            "a": "Obwohl",
+            "b": "Da",
+            "c": "Damit"
+          },
+          "answer": "b",
+          "explanation": "'Da' introduces a causal subordinate clause at the start of a sentence."
+        },
+        {
+          "gap": 3,
+          "options": {
+            "a": "sich",
+            "b": "es",
+            "c": "man"
+          },
+          "answer": "a",
+          "explanation": "Passiv-Ersatzform: 'etwas lässt sich + Infinitiv' (= kann umgesetzt werden)."
+        },
+        {
+          "gap": 4,
+          "options": {
+            "a": "indem",
+            "b": "obwohl",
+            "c": "seitdem"
+          },
+          "answer": "a",
+          "explanation": "'indem' explains the method/means ('by working in small groups')."
+        },
+        {
+          "gap": 5,
+          "options": {
+            "a": "Umso",
+            "b": "Je",
+            "c": "Desto"
+          },
+          "answer": "b",
+          "explanation": "Proportional pair: 'Je ... desto ...'."
+        }
+      ]
+    },
+    "sprachbausteineTeil2": {
+      "instruction": "Lesen Sie den Text und wählen Sie für jede Lücke das passende Wort aus der Wortliste (jedes Wort nur einmal).",
+      "wordBank": [
+        "ALLERDINGS",
+        "DARÜBER HINAUS",
+        "EINE ENTSCHEIDUNG",
+        "IN KAUF",
+        "RÜCKSICHT",
+        "VORAUSSETZUNG",
+        "ZUR VERFÜGUNG",
+        "ZWAR"
+      ],
+      "text": "Viele Unternehmen bieten ihren Mitarbeitenden heute mobiles Arbeiten an. Eine wichtige [1] dafür ist eine stabile technische Ausstattung.\n\n[2] schätzen viele Beschäftigte die gewonnene Flexibilität, [3] klagen einige über den fehlenden persönlichen Kontakt im Büro. Wer komplett von zu Hause arbeitet, muss manchmal längere Abstimmungswege [4] nehmen.\n\n[5] sollten Führungskräfte klare Regeln für Erreichbarkeit festlegen und [6] auf feste Pausenzeiten nehmen.",
+      "answers": {
+        "1": {
+          "word": "VORAUSSETZUNG",
+          "explanation": "Feminine noun matching 'Eine wichtige'."
+        },
+        "2": {
+          "word": "ZWAR",
+          "explanation": "First half of the concession pair 'Zwar ..., allerdings ...'."
+        },
+        "3": {
+          "word": "ALLERDINGS",
+          "explanation": "Contrasts the first half of the sentence."
+        },
+        "4": {
+          "word": "IN KAUF",
+          "explanation": "Nomen-Verb-Verbindung: 'etwas in Kauf nehmen'."
+        },
+        "5": {
+          "word": "DARÜBER HINAUS",
+          "explanation": "Formal additive connector in Position 1."
+        },
+        "6": {
+          "word": "RÜCKSICHT",
+          "explanation": "Nomen-Verb-Verbindung: 'Rücksicht nehmen auf'."
+        }
+      }
+    },
+    "schreibenTask": {
+      "timeMinutes": 30,
+      "choiceA_Beschwerde": {
+        "title": "Aufgabe A: Beschwerde (Sprachkurs-Intensivwoche)",
+        "prompt": "Sie haben an einer teuren Intensivwoche 'Business Deutsch' teilgenommen. Die Anzeige versprach kleine Gruppen (max. 8 Personen), erfahrene Dozenten und kostenloses Lehrmaterial. In Wirklichkeit waren 19 Personen im Raum, der Unterricht fiel zweimal aus und Sie mussten das Buch selbst bezahlen. Schreiben Sie eine Beschwerde (mind. 150 Wörter) zu den vier Leitpunkten:",
+        "leitpunkte": [
+          "Erklären Sie, warum Sie diesen Kurs gebucht haben.",
+          "Beschreiben Sie detailliert, was nicht der Anzeige entsprach.",
+          "Schildern Sie, wie die Kursleitung auf Ihre Kritik vor Ort reagierte.",
+          "Fordern Sie eine konkrete Entschädigung und setzen Sie eine Frist."
+        ]
+      },
+      "choiceB_Informationen": {
+        "title": "Aufgabe B: Bitte um Informationen (Trainee-Messe)",
+        "prompt": "Sie möchten eine internationale Karrieremesse für Berufseinsteiger besuchen, finden aber auf der Website nicht alle Details. Schreiben Sie eine formelle E-Mail (mind. 150 Wörter) und fragen Sie nach:",
+        "leitpunkte": [
+          "Warum die Messe für Ihren beruflichen Werdegang relevant ist.",
+          "Welche Unternehmen aus dem Bereich Finanzen/Digitalisierung teilnehmen.",
+          "Ob eine Voranmeldung für Einzelgespräche erforderlich ist.",
+          "Ob es Ermäßigungen für Studierende gibt."
+        ]
+      }
+    }
+  }
+}
