@@ -166,6 +166,21 @@ const navigation: NavItem[] = [
   { label: 'Mini-Test', icon: ClipboardList, group: 'practice' },
   { label: 'Freundesraum', icon: UsersRound, group: 'practice' },
 ]
+const trainingPages = navigation.filter(
+  (item) => !['Dashboard', 'Wortschatz', 'telc Modelltest', 'Freundesraum'].includes(item.label),
+)
+const primaryNavigation: Array<{
+  label: string
+  mobileLabel: string
+  icon: LucideIcon
+  page?: string
+}> = [
+  { label: 'Dashboard', mobileLabel: 'Start', icon: LayoutDashboard, page: 'Dashboard' },
+  { label: 'Wortschatz', mobileLabel: 'Wörter', icon: BookOpen, page: 'Wortschatz' },
+  { label: 'telc Modelltest', mobileLabel: 'telc', icon: ClipboardList, page: 'telc Modelltest' },
+  { label: 'Training', mobileLabel: 'Üben', icon: Headphones },
+  { label: 'Freundesraum', mobileLabel: 'Raum', icon: UsersRound, page: 'Freundesraum' },
+]
 
 function getStoredTheme(): Theme {
   const savedTheme = localStorage.getItem('deutsch-studio-theme')
@@ -401,6 +416,7 @@ function App() {
   const wordLookupHistoryRef = useRef<WordLookupHistory>({})
   const [activities, setActivities] = useState<Activity[]>([])
   const [activePage, setActivePage] = useState(getStoredActivePage)
+  const [trainingMenuOpen, setTrainingMenuOpen] = useState(false)
   const [loading, setLoading] = useState(Boolean(supabase))
   const [loadingProfile, setLoadingProfile] = useState(Boolean(supabase))
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
@@ -423,6 +439,15 @@ function App() {
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
+
+  useEffect(() => {
+    if (!trainingMenuOpen) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTrainingMenuOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [trainingMenuOpen])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -767,6 +792,74 @@ function App() {
     setActivities((current) => [activity, ...current])
   }
 
+  function navigateTo(page: string) {
+    setActivePage(page)
+    setNotice('')
+    setTrainingMenuOpen(false)
+  }
+
+  function renderPrimaryNavigation(mobile: boolean) {
+    return primaryNavigation.map((item) => {
+      const Icon = item.icon
+      const isTraining = !item.page
+      const isActive = isTraining
+        ? trainingPages.some((page) => page.label === activePage)
+        : activePage === item.page
+      const renderTrainingPages = () => trainingPages.map((page) => {
+        const PageIcon = page.icon
+        return (
+          <button
+            type="button"
+            className={`nav-item nav-subitem ${activePage === page.label ? 'active' : ''}`}
+            key={page.label}
+            onClick={() => navigateTo(page.label)}
+            aria-current={activePage === page.label ? 'page' : undefined}
+          >
+            <PageIcon size={16} strokeWidth={1.8} />
+            <span>{page.label}</span>
+          </button>
+        )
+      })
+
+      return (
+        <div className={`primary-nav-group ${isTraining && trainingMenuOpen ? 'expanded' : ''}`} key={item.label}>
+          <button
+            type="button"
+            className={`nav-item ${mobile ? 'mobile-nav-item' : ''} ${isActive ? 'active' : ''}`}
+            onClick={() => {
+              if (isTraining) setTrainingMenuOpen((open) => !open)
+              else if (item.page) navigateTo(item.page)
+            }}
+            aria-current={!isTraining && isActive ? 'page' : undefined}
+            aria-expanded={isTraining ? trainingMenuOpen : undefined}
+            aria-controls={isTraining && trainingMenuOpen ? `training-menu-${mobile ? 'mobile' : 'desktop'}` : undefined}
+            aria-label={mobile && isTraining ? `Training ${trainingMenuOpen ? 'schließen' : 'öffnen'}` : undefined}
+          >
+            <Icon size={17} strokeWidth={1.8} />
+            <span>{mobile ? item.mobileLabel : item.label}</span>
+          </button>
+          {isTraining && trainingMenuOpen && (
+            mobile ? (
+              <div className="training-submenu mobile-training-menu" id="training-menu-mobile" role="group" aria-label="Training">
+                <div className="mobile-training-heading">
+                  <strong>Training</strong>
+                  <button type="button" className="icon-button" onClick={() => setTrainingMenuOpen(false)} aria-label="Training schließen">
+                    <X size={15} />
+                  </button>
+                </div>
+                {renderTrainingPages()}
+              </div>
+            ) : (
+              <div className="training-submenu" id="training-menu-desktop" role="group" aria-label="Training">
+                {renderTrainingPages()}
+              </div>
+            )
+          )}
+        </div>
+      )
+    })
+  }
+
   if (loading) {
     return <div className="loading-page"><div className="spinner" aria-label="Lädt" /></div>
   }
@@ -845,27 +938,7 @@ function App() {
         <Brand />
         <div className="nav-label">Dein Lernbereich</div>
         <nav className="nav-list" aria-label="Hauptnavigation">
-          {navigation.map((item, index) => {
-            const Icon = item.icon
-            const showPracticeLabel = index === 1
-            return (
-              <div key={item.label}>
-                {showPracticeLabel && <div className="nav-label" style={{ paddingTop: 20 }}>Training</div>}
-                <button
-                  type="button"
-                  className={`nav-item ${activePage === item.label ? 'active' : ''}`}
-                  onClick={() => {
-                    setActivePage(item.label)
-                    setNotice('')
-                  }}
-                  aria-current={activePage === item.label ? 'page' : undefined}
-                >
-                  <Icon size={17} strokeWidth={1.8} />
-                  <span>{item.label}</span>
-                </button>
-              </div>
-            )
-          })}
+          {renderPrimaryNavigation(false)}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-progress-card">
@@ -1024,7 +1097,7 @@ function App() {
           ) : activePage === 'Lesen' ? (
             <ReadingPage client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
           ) : activePage === 'Schreiben' ? (
-            <WritingPage client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
+            <WritingPage key={`${user.id}-${targetLevel}`} client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
           ) : activePage === 'Sprechen' ? (
             <SpeakingPage key={`${user.id}-${targetLevel}`} client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
           ) : activePage === 'AI Tutor' ? (
@@ -1046,6 +1119,10 @@ function App() {
           </Suspense>
         </div>
       </main>
+
+      <nav className="mobile-nav" aria-label="Mobile Hauptnavigation">
+        {renderPrimaryNavigation(true)}
+      </nav>
 
       {onboardingOpen && (
         <div className="modal-backdrop">

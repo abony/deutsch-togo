@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   BookmarkCheck,
@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import b1Starter from '../../data/telc-b1-starter.json'
 import b2Starter from '../../data/telc-b2-starter.json'
+import { GermanText } from '../../components/WordToken'
+import { builtInStories } from '../../lib/builtin-learning'
 import { asRecord, callAiTutor, pickArray, pickString } from '../../lib/study'
 
 type TelcLevel = 'B1' | 'B2'
@@ -77,6 +79,11 @@ type CountdownState = {
   setRunning: (running: boolean) => void
   reset: () => void
 }
+type WritingDraft = {
+  choiceKey: string
+  texts: Record<string, string>
+  checklists: Record<string, Record<number, boolean>>
+}
 
 const sectionNames: Record<string, string> = {
   leseverstehen: 'Leseverstehen',
@@ -112,6 +119,41 @@ function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function readCountdownState(key: string, durationSeconds: number) {
+  const saved = asRecord(readStorage<unknown>(key, null))
+  const endAt = typeof saved.endAt === 'number' && Number.isFinite(saved.endAt) ? saved.endAt : null
+  const seconds = typeof saved.seconds === 'number' && Number.isFinite(saved.seconds)
+    ? Math.max(0, Math.min(durationSeconds, Math.floor(saved.seconds)))
+    : durationSeconds
+  if (saved.running === true && endAt !== null) {
+    const remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000))
+    return { seconds: remaining, running: remaining > 0, endAt: remaining > 0 ? endAt : null }
+  }
+  return { seconds, running: false, endAt: null }
+}
+
+function readWritingDraft(key: string): WritingDraft {
+  const saved = asRecord(readStorage<unknown>(key, null))
+  const texts = Object.fromEntries(
+    Object.entries(asRecord(saved.texts))
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  )
+  const checklists: Record<string, Record<number, boolean>> = {}
+  for (const [choiceKey, value] of Object.entries(asRecord(saved.checklists))) {
+    const checklist: Record<number, boolean> = {}
+    for (const [index, checked] of Object.entries(asRecord(value))) {
+      const numericIndex = Number(index)
+      if (Number.isInteger(numericIndex) && typeof checked === 'boolean') checklist[numericIndex] = checked
+    }
+    checklists[choiceKey] = checklist
+  }
+  return {
+    choiceKey: typeof saved.choiceKey === 'string' ? saved.choiceKey : '',
+    texts,
+    checklists,
+  }
+}
+
 function getSectionWords(data: TelcData): WordEntry[] {
   return Object.values(data.sectionVocabulary).flatMap((section) => section.words)
 }
@@ -138,25 +180,70 @@ function getWritingChoices(task: Record<string, unknown>) {
   })
 }
 
-function useCountdown(durationSeconds: number) {
-  const [seconds, setSeconds] = useState(durationSeconds)
-  const [running, setRunning] = useState(false)
+function useCountdown(storageKey: string, durationSeconds: number, onError: (message: string) => void) {
+  const [initial] = useState(() => readCountdownState(storageKey, durationSeconds))
+  const [seconds, setSeconds] = useState(initial.seconds)
+  const [running, setRunningState] = useState(initial.running)
+  const secondsRef = useRef(initial.seconds)
+  const endAtRef = useRef(initial.endAt)
+
+  function updateSeconds(value: number) {
+    secondsRef.current = value
+    setSeconds(value)
+  }
 
   useEffect(() => {
-    if (!running || seconds <= 0) return
-    const timer = window.setTimeout(() => {
-      setSeconds((current) => {
-        const next = Math.max(0, current - 1)
-        if (next === 0) setRunning(false)
-        return next
-      })
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [running, seconds])
+    if (!running) return
+    const tick = () => {
+      if (endAtRef.current === null) {
+        setRunningState(false)
+        return
+      }
+      const remaining = Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000))
+      updateSeconds(remaining)
+      if (remaining === 0) {
+        endAtRef.current = null
+        setRunningState(false)
+      }
+    }
+    tick()
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [running])
+
+  useEffect(() => {
+    const remaining = running && endAtRef.current !== null
+      ? Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000))
+      : seconds
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({
+        seconds: remaining,
+        running: running && remaining > 0,
+        endAt: running && remaining > 0 ? endAtRef.current : null,
+      }))
+    } catch (reason) {
+      onError(`Timer konnte nicht lokal gespeichert werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+    }
+  }, [onError, running, seconds, storageKey])
+
+  function setRunning(nextRunning: boolean) {
+    if (nextRunning) {
+      if (secondsRef.current <= 0) return
+      endAtRef.current = Date.now() + secondsRef.current * 1000
+      setRunningState(true)
+      return
+    }
+    if (endAtRef.current !== null) {
+      updateSeconds(Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000)))
+      endAtRef.current = null
+    }
+    setRunningState(false)
+  }
 
   function reset() {
-    setSeconds(durationSeconds)
-    setRunning(false)
+    endAtRef.current = null
+    updateSeconds(durationSeconds)
+    setRunningState(false)
   }
 
   return { seconds, running, setRunning, reset }
@@ -211,6 +298,9 @@ export default function TelcPrepPage({
 }) {
   const data = levelData[level] as TelcData
   const sections = Object.entries(data.sectionVocabulary)
+  const writingTask = data.sampleModelTest.schreibenTask
+  const writingChoices = getWritingChoices(writingTask)
+  const defaultWritingChoiceKey = writingChoices[0]?.key ?? ''
   const allWords = useMemo(() => getSectionWords(data), [data])
   const [dueTimestamp, setDueTimestamp] = useState(() => Date.now())
   const [tab, setTab] = useState<Tab>('vocabulary')
@@ -235,13 +325,21 @@ export default function TelcPrepPage({
   const [oralScore, setOralScore] = useState('')
   const [partOneAnswers, setPartOneAnswers] = useState<Record<number, string>>({})
   const [partTwoAnswers, setPartTwoAnswers] = useState<Record<string, string>>({})
-  const [writingChoiceKey, setWritingChoiceKey] = useState('')
-  const [writingText, setWritingText] = useState('')
-  const [writingChecklist, setWritingChecklist] = useState<Record<number, boolean>>({})
-  const sharedTimer = useCountdown(data.timingsMinutes.lesenUndSprachbausteine * 60)
-  const writingTimer = useCountdown(data.timingsMinutes.schreiben * 60)
-  const speakingPrepTimer = useCountdown(data.timingsMinutes.sprechenPrep * 60)
-  const speakingExamTimer = useCountdown(data.timingsMinutes.sprechenExam * 60)
+  const writingDraftStorageKey = `deutsch-togo-telc-writing:${userId}:${level}`
+  const [writingDraft, setWritingDraft] = useState(() => readWritingDraft(writingDraftStorageKey))
+  const writingChoiceKey = writingChoices.some((choice) => choice.key === writingDraft.choiceKey)
+    ? writingDraft.choiceKey
+    : defaultWritingChoiceKey
+  const writingDraftId = writingChoiceKey || 'default'
+  const writingText = writingDraft.texts[writingDraftId] ?? ''
+  const writingChecklist = writingDraft.checklists[writingDraftId] ?? {}
+  const timerKey = `deutsch-togo-telc-timer:${userId}:${level}`
+  const sharedTimer = useCountdown(`${timerKey}:lesen-sprachbausteine`, data.timingsMinutes.lesenUndSprachbausteine * 60, onError)
+  const writingTimer = useCountdown(`${timerKey}:schreiben`, data.timingsMinutes.schreiben * 60, onError)
+  const speakingPrepTimer = useCountdown(`${timerKey}:sprechen-vorbereitung`, data.timingsMinutes.sprechenPrep * 60, onError)
+  const speakingExamTimer = useCountdown(`${timerKey}:sprechen-pruefung`, data.timingsMinutes.sprechenExam * 60, onError)
+  const [readingAnswers, setReadingAnswers] = useState<Record<number, string>>({})
+  const [readingSubmitted, setReadingSubmitted] = useState(false)
 
   useEffect(() => {
     const interval = window.setInterval(() => setDueTimestamp(Date.now()), 60_000)
@@ -264,6 +362,39 @@ export default function TelcPrepPage({
     }
   }, [onError, savedItems, userId])
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(writingDraftStorageKey, JSON.stringify(writingDraft))
+    } catch (reason) {
+      onError(`Schreibentwurf konnte nicht lokal gespeichert werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+    }
+  }, [onError, writingDraft, writingDraftStorageKey])
+
+  function setWritingChoiceKey(choiceKey: string) {
+    setWritingDraft((current: WritingDraft) => ({ ...current, choiceKey }))
+  }
+
+  function setWritingText(text: string) {
+    setWritingDraft((current: WritingDraft) => ({
+      ...current,
+      texts: { ...current.texts, [writingDraftId]: text },
+    }))
+  }
+
+  function setWritingChecklist(
+    update: Record<number, boolean> | ((current: Record<number, boolean>) => Record<number, boolean>),
+  ) {
+    setWritingDraft((current: WritingDraft) => ({
+      ...current,
+      checklists: {
+        ...current.checklists,
+        [writingDraftId]: typeof update === 'function'
+          ? update(current.checklists[writingDraftId] ?? {})
+          : update,
+      },
+    }))
+  }
+
   const visibleWords = (data.sectionVocabulary[sectionKey]?.words ?? []).filter((entry) => {
     const query = search.trim().toLocaleLowerCase('de-DE')
     return !query || [entry.word, entry.meaning, entry.example, entry.telcTrap ?? ''].some((value) => value.toLocaleLowerCase('de-DE').includes(query))
@@ -274,8 +405,6 @@ export default function TelcPrepPage({
     const record = srs[entry.id]
     return Boolean(record && record.srs_stage < 4 && new Date(record.dueAt).getTime() <= dueTimestamp)
   })
-  const writingTask = data.sampleModelTest.schreibenTask
-  const writingChoices = getWritingChoices(writingTask)
   const selectedWritingChoice = writingChoices.find((choice) => choice.key === writingChoiceKey) ?? writingChoices[0]
   const writingPrompt = selectedWritingChoice?.prompt || getString(writingTask.prompt)
   const writingPoints = selectedWritingChoice?.points ?? getStringArray(writingTask.leitpunkte)
@@ -427,6 +556,11 @@ export default function TelcPrepPage({
   }
 
   const test = data.sampleModelTest
+  const readingStory = builtInStories[level]
+  const readingCorrectCount = readingStory.questions.reduce(
+    (total, question, index) => total + (readingAnswers[index] === question.answer ? 1 : 0),
+    0,
+  )
   const dueCount = dueEntries.length
   const writtenValue = writtenScore === '' ? null : Number(writtenScore)
   const oralValue = oralScore === '' ? null : Number(oralScore)
@@ -649,53 +783,92 @@ export default function TelcPrepPage({
               {sharedTimer.seconds === 0 && <div className="telc-transfer-alert" role="alert">Die 90 Minuten sind abgelaufen.</div>}
             </section>
 
-            <section className="telc-test-card">
-              <div className="eyebrow">Sprachbausteine · Teil 1</div>
-              <h2>Grammatik: a / b / c</h2>
-              <p>{test.sprachbausteineTeil1.instruction}</p>
-              <pre className="telc-test-text">{test.sprachbausteineTeil1.text}</pre>
-              <div className="telc-gap-list">
-                {test.sprachbausteineTeil1.questions.map((question) => (
-                  <label className="telc-gap-row" key={question.gap}>
-                    <span>Lücke {question.gap}</span>
-                    <select value={partOneAnswers[question.gap] ?? ''} onChange={(event) => setPartOneAnswers((current) => ({ ...current, [question.gap]: event.target.value }))}>
-                      <option value="">Antwort wählen</option>
-                      {Object.entries(question.options).map(([key, option]) => <option value={key} key={key}>{key}) {option}</option>)}
-                    </select>
-                    <details><summary>Hinweis</summary><span>{question.explanation}</span></details>
-                  </label>
-                ))}
-              </div>
-            </section>
+            <div className="telc-reading-language-split">
+              <section className="telc-test-card telc-reading-pane">
+                <div>
+                  <div className="eyebrow">Lesen · {level}</div>
+                  <h2>Lesetext verstehen</h2>
+                </div>
+                <p className="telc-muted">Lies den Text und beantworte anschließend die Fragen.</p>
+                <div className="telc-reading-text">
+                  <GermanText text={readingStory.text} client={client} userId={userId} targetLevel={level} onError={onError} />
+                </div>
+                <div className="telc-reading-questions">
+                  {readingStory.questions.map((question, index) => (
+                    <label className="telc-reading-question" key={question.prompt}>
+                      <span>{index + 1}. {question.prompt}</span>
+                      <select
+                        aria-label={`Lesefrage ${index + 1}`}
+                        value={readingAnswers[index] ?? ''}
+                        onChange={(event) => {
+                          setReadingAnswers((current) => ({ ...current, [index]: event.target.value }))
+                          setReadingSubmitted(false)
+                        }}
+                      >
+                        <option value="">Antwort wählen</option>
+                        {question.options.map((option) => <option value={option} key={option}>{option}</option>)}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                <div className="telc-reading-result">
+                  <button type="button" className="button-secondary" onClick={() => setReadingSubmitted(true)}>Lesen prüfen</button>
+                  {readingSubmitted && (
+                    <span role="status">{readingCorrectCount}/{readingStory.questions.length} richtig</span>
+                  )}
+                </div>
+              </section>
 
-            <section className="telc-test-card">
-              <div className="eyebrow">Sprachbausteine · Teil 2</div>
-              <h2>Wortschatz: Wortbank</h2>
-              <p>{test.sprachbausteineTeil2.instruction} Es stehen 15 Wörter zur Auswahl.</p>
-              <div className="telc-word-bank" aria-label="Wortbank">
-                {bankWords.map((word) => {
-                  const used = Object.values(partTwoAnswers).includes(word)
-                  return <span className={used ? 'used' : ''} key={word}>{word}</span>
-                })}
+              <div className="telc-language-pane">
+                <section className="telc-test-card">
+                  <div className="eyebrow">Sprachbausteine · Teil 1</div>
+                  <h2>Grammatik: a / b / c</h2>
+                  <p>{test.sprachbausteineTeil1.instruction}</p>
+                  <pre className="telc-test-text">{test.sprachbausteineTeil1.text}</pre>
+                  <div className="telc-gap-list">
+                    {test.sprachbausteineTeil1.questions.map((question) => (
+                      <label className="telc-gap-row" key={question.gap}>
+                        <span>Lücke {question.gap}</span>
+                        <select value={partOneAnswers[question.gap] ?? ''} onChange={(event) => setPartOneAnswers((current) => ({ ...current, [question.gap]: event.target.value }))}>
+                          <option value="">Antwort wählen</option>
+                          {Object.entries(question.options).map(([key, option]) => <option value={key} key={key}>{key}) {option}</option>)}
+                        </select>
+                        <details><summary>Hinweis</summary><span>{question.explanation}</span></details>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="telc-test-card">
+                  <div className="eyebrow">Sprachbausteine · Teil 2</div>
+                  <h2>Wortschatz: Wortbank</h2>
+                  <p>{test.sprachbausteineTeil2.instruction} Es stehen 15 Wörter zur Auswahl.</p>
+                  <div className="telc-word-bank" aria-label="Wortbank">
+                    {bankWords.map((word) => {
+                      const used = Object.values(partTwoAnswers).includes(word)
+                      return <span className={used ? 'used' : ''} key={word}>{word}</span>
+                    })}
+                  </div>
+                  <pre className="telc-test-text">{test.sprachbausteineTeil2.text}</pre>
+                  <div className="telc-gap-list">
+                    {Object.keys(bankAnswers).sort((a, b) => Number(a) - Number(b)).map((gap) => (
+                      <label className="telc-gap-row" key={gap}>
+                        <span>Lücke {gap}</span>
+                        <select value={partTwoAnswers[gap] ?? ''} onChange={(event) => setPartTwoAnswers((current) => ({ ...current, [gap]: event.target.value }))}>
+                          <option value="">Wort wählen</option>
+                          {bankWords.map((word) => (
+                            <option value={word} key={word} disabled={Object.entries(partTwoAnswers).some(([otherGap, selected]) => otherGap !== gap && selected === word)}>
+                              {word}
+                            </option>
+                          ))}
+                        </select>
+                        <details><summary>Lösung ansehen</summary><span>{bankAnswers[gap].word} · {bankAnswers[gap].explanation}</span></details>
+                      </label>
+                    ))}
+                  </div>
+                </section>
               </div>
-              <pre className="telc-test-text">{test.sprachbausteineTeil2.text}</pre>
-              <div className="telc-gap-list">
-                {Object.keys(bankAnswers).sort((a, b) => Number(a) - Number(b)).map((gap) => (
-                  <label className="telc-gap-row" key={gap}>
-                    <span>Lücke {gap}</span>
-                    <select value={partTwoAnswers[gap] ?? ''} onChange={(event) => setPartTwoAnswers((current) => ({ ...current, [gap]: event.target.value }))}>
-                      <option value="">Wort wählen</option>
-                      {bankWords.map((word) => (
-                        <option value={word} key={word} disabled={Object.entries(partTwoAnswers).some(([otherGap, selected]) => otherGap !== gap && selected === word)}>
-                          {word}
-                        </option>
-                      ))}
-                    </select>
-                    <details><summary>Lösung ansehen</summary><span>{bankAnswers[gap].word} · {bankAnswers[gap].explanation}</span></details>
-                  </label>
-                ))}
-              </div>
-            </section>
+            </div>
 
             <section className="telc-test-card">
               <div className="telc-panel-heading">

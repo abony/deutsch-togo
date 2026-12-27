@@ -27,6 +27,37 @@ type WritingPageProps = {
   onActivity: (activity: StudyActivity) => void
 }
 
+type WritingProgress = {
+  mode: 'free' | 'guided'
+  promptIndex: number
+  drafts: Record<string, string>
+}
+
+function readWritingProgress(key: string): WritingProgress {
+  try {
+    const stored = localStorage.getItem(key)
+    if (!stored) return { mode: 'free', promptIndex: 0, drafts: {} }
+    const parsed: unknown = JSON.parse(stored)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { mode: 'free', promptIndex: 0, drafts: {} }
+    }
+    const value = asRecord(parsed)
+    const drafts = value.drafts !== null && typeof value.drafts === 'object' && !Array.isArray(value.drafts)
+      ? Object.fromEntries(Object.entries(value.drafts).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+      : {}
+    return {
+      mode: value.mode === 'guided' ? 'guided' : 'free',
+      promptIndex: typeof value.promptIndex === 'number' && Number.isInteger(value.promptIndex) && value.promptIndex >= 0
+        ? value.promptIndex
+        : 0,
+      drafts,
+    }
+  } catch (reason) {
+    console.warn('Writing drafts could not be restored from local storage.', reason)
+    return { mode: 'free', promptIndex: 0, drafts: {} }
+  }
+}
+
 export default function WritingPage({
   client,
   userId,
@@ -34,11 +65,11 @@ export default function WritingPage({
   onError,
   onActivity,
 }: WritingPageProps) {
-  const [mode, setMode] = useState<'free' | 'guided'>('free')
+  const progressKey = `deutsch-togo-writing:${userId}:${targetLevel}`
+  const [progress, setProgress] = useState(() => readWritingProgress(progressKey))
+  const { mode, promptIndex, drafts } = progress
   const [deck, setDeck] = useState<StudyCard[]>([])
-  const [promptIndex, setPromptIndex] = useState(0)
   const [showModelAnswer, setShowModelAnswer] = useState(false)
-  const [text, setText] = useState('')
   const [grading, setGrading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<{
@@ -47,6 +78,35 @@ export default function WritingPage({
     correctedText: string
     natural: string
   } | null>(null)
+
+  const draftId = mode === 'free' ? 'free' : `guided:${promptIndex}`
+  const text = drafts[draftId] ?? ''
+
+  function setMode(nextMode: 'free' | 'guided') {
+    setProgress((current) => ({ ...current, mode: nextMode }))
+  }
+
+  function setPromptIndex(update: number | ((current: number) => number)) {
+    setProgress((current) => ({
+      ...current,
+      promptIndex: typeof update === 'function' ? update(current.promptIndex) : update,
+    }))
+  }
+
+  function setText(nextText: string) {
+    setProgress((current) => ({
+      ...current,
+      drafts: { ...current.drafts, [draftId]: nextText },
+    }))
+  }
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(progressKey, JSON.stringify(progress))
+    } catch (reason) {
+      onError(`Schreibentwurf konnte nicht lokal gespeichert werden: ${reason instanceof Error ? reason.message : String(reason)}`)
+    }
+  }, [onError, progress, progressKey])
 
   useEffect(() => {
     let active = true
