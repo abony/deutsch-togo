@@ -1,0 +1,514 @@
+{
+  "examProvider": "telc",
+  "level": "B1",
+  "examTitle": "Zertifikat Deutsch / telc Deutsch B1",
+  "scoring": {
+    "totalPoints": 300,
+    "passTotal": 180,
+    "written": {
+      "max": 225,
+      "passMin": 135,
+      "note": "Lesen (75) + Sprachbausteine (30) + Hören (75) + Schreiben (45) count as one combined block."
+    },
+    "oral": {
+      "max": 75,
+      "passMin": 45,
+      "note": "Teil 1 (15) + Teil 2 (30) + Teil 3 (30) must be passed independently."
+    }
+  },
+  "timingsMinutes": {
+    "lesenUndSprachbausteine": 90,
+    "hoeren": 30,
+    "schreiben": 30,
+    "sprechenPrep": 20,
+    "sprechenExam": 15
+  },
+  "sectionVocabulary": {
+    "leseverstehen": {
+      "label": "Leseverstehen (Teil 1–3: Headlines, Articles, Ads)",
+      "words": [
+        {
+          "id": "b1-les-1",
+          "word": "die Anzeige",
+          "plural": "die Anzeigen",
+          "meaning": "advertisement / classified ad",
+          "example": "In Teil 3 muss man zehn Situationen passenden Anzeigen zuordnen.",
+          "telcTrap": "Watch for 'x' when no ad fits all conditions."
+        },
+        {
+          "id": "b1-les-2",
+          "word": "die Ermäßigung",
+          "plural": "die Ermäßigungen",
+          "meaning": "discount / reduction",
+          "example": "Studierende erhalten gegen Vorlage des Ausweises eine Ermäßigung.",
+          "telcTrap": "Often paraphrased as 'günstiger' or 'billiger' in situations."
+        },
+        {
+          "id": "b1-les-3",
+          "word": "die Unterkunft",
+          "plural": "die Unterkünfte",
+          "meaning": "accommodation / lodging",
+          "example": "Für die Sprachreise suchen wir eine preiswerte Unterkunft im Zentrum.",
+          "telcTrap": "Covers Hotel, Pension, Jugendherberge, Ferienwohnung."
+        },
+        {
+          "id": "b1-les-4",
+          "word": "die Nachhilfe",
+          "plural": "—",
+          "meaning": "private tutoring",
+          "example": "Unser Sohn braucht dringend Nachhilfe in Mathematik.",
+          "telcTrap": "Common in Teil 3 education/school ads."
+        },
+        {
+          "id": "b1-les-5",
+          "word": "teilnehmen (an + Dat.)",
+          "forms": "nimmt teil, nahm teil, hat teilgenommen",
+          "meaning": "to participate in",
+          "example": "Alle Interessierten können kostenlos an dem Workshop teilnehmen.",
+          "telcTrap": "Check whether registration ('Anmeldung') is required."
+        },
+        {
+          "id": "b1-les-6",
+          "word": "die Öffnungszeiten (Pl.)",
+          "plural": "die Öffnungszeiten",
+          "meaning": "opening hours",
+          "example": "Bitte beachten Sie unsere geänderten Öffnungszeiten am Wochenende.",
+          "telcTrap": "Crucial for Teil 3 time-constraint traps."
+        },
+        {
+          "id": "b1-les-7",
+          "word": "die Veranstaltung",
+          "plural": "die Veranstaltungen",
+          "meaning": "event",
+          "example": "Die Veranstaltung findet bei schlechtem Wetter im Saal statt.",
+          "telcTrap": "Paraphrases Konzert, Kurs, Ausstellung, Vortrag."
+        },
+        {
+          "id": "b1-les-8",
+          "word": "kostenlos / gebührenfrei",
+          "forms": "Adj.",
+          "meaning": "free of charge",
+          "example": "Der Eintritt ins Museum ist am ersten Sonntag im Monat kostenlos.",
+          "telcTrap": "Contrast with 'gegen eine kleine Gebühr'."
+        }
+      ]
+    },
+    "sprachbausteine_grammatik": {
+      "label": "Sprachbausteine Teil 1 (Grammar Cloze: a/b/c)",
+      "words": [
+        {
+          "id": "b1-sb1-1",
+          "word": "obwohl",
+          "forms": "Konjunktion (Nebensatz)",
+          "meaning": "although / even though",
+          "example": "Er ging spazieren, obwohl es stark regnete.",
+          "telcTrap": "Sends conjugated verb to the very end (unlike 'trotzdem')."
+        },
+        {
+          "id": "b1-sb1-2",
+          "word": "deshalb / deswegen",
+          "forms": "Konjunktionaladverb (Position 1)",
+          "meaning": "therefore / that's why",
+          "example": "Ich bin krank, deshalb bleibe ich heute im Bett.",
+          "telcTrap": "Verb stays immediately in Position 2."
+        },
+        {
+          "id": "b1-sb1-3",
+          "word": "als vs. wenn",
+          "forms": "Temporale Konjunktionen",
+          "meaning": "when (past single event vs. repeated/present/future)",
+          "example": "Als ich letztes Jahr in Berlin war, besuchte ich das Museum.",
+          "telcTrap": "Classic telc B1 Teil 1 trap: one-time past = 'als'."
+        },
+        {
+          "id": "b1-sb1-4",
+          "word": "damit vs. um ... zu",
+          "forms": "Finalsätze",
+          "meaning": "so that / in order to",
+          "example": "Ich lerne viel Deutsch, um die B1-Prüfung zu bestehen.",
+          "telcTrap": "Same subject = 'um ... zu'; different subjects = 'damit'."
+        },
+        {
+          "id": "b1-sb1-5",
+          "word": "seit / seitdem",
+          "forms": "Präposition (+ Dat.) / Konjunktion",
+          "meaning": "since / for (ongoing)",
+          "example": "Seit drei Monaten wohne ich in Ingolstadt.",
+          "telcTrap": "Used with Präsens in German, not Perfekt."
+        },
+        {
+          "id": "b1-sb1-6",
+          "word": "sich freuen auf / über (+ Akk.)",
+          "forms": "Reflexives Verb",
+          "meaning": "to look forward to (auf) / be happy about (über)",
+          "example": "Ich freue mich sehr auf deinen Besuch am Wochenende.",
+          "telcTrap": "Future event = 'auf'; present/past event = 'über'."
+        },
+        {
+          "id": "b1-sb1-7",
+          "word": "trotzdem",
+          "forms": "Konjunktionaladverb",
+          "meaning": "nevertheless / still",
+          "example": "Es war sehr kalt; trotzdem sind wir Fahrrad gefahren.",
+          "telcTrap": "Check verb position: Position 2 = 'trotzdem', verb at end = 'obwohl'."
+        },
+        {
+          "id": "b1-sb1-8",
+          "word": "warten auf (+ Akk.)",
+          "forms": "Verb + Präposition",
+          "meaning": "to wait for",
+          "example": "Ich warte schon seit zwanzig Minuten auf den Bus.",
+          "telcTrap": "Always Accusative after 'auf' here."
+        }
+      ]
+    },
+    "sprachbausteine_wortschatz": {
+      "label": "Sprachbausteine Teil 2 (15-Word Bank: Collocations & Letter Glue)",
+      "words": [
+        {
+          "id": "b1-sb2-1",
+          "word": "Bescheid geben / sagen",
+          "forms": "Kollokation",
+          "meaning": "to let someone know",
+          "example": "Bitte geben Sie mir rechtzeitig Bescheid, ob der Termin passt.",
+          "telcTrap": "Extremely frequent in telc Teil 2 semi-formal letters."
+        },
+        {
+          "id": "b1-sb2-2",
+          "word": "zur Verfügung stehen",
+          "forms": "Kollokation",
+          "meaning": "to be available",
+          "example": "Für weitere Fragen stehe ich Ihnen gerne zur Verfügung.",
+          "telcTrap": "Often split so 'Verfügung' or 'zur' is the gap."
+        },
+        {
+          "id": "b1-sb2-3",
+          "word": "in Frage kommen",
+          "forms": "Kollokation",
+          "meaning": "to be an option / come into question",
+          "example": "Für mich kommt nur ein Abendkurs in Frage.",
+          "telcTrap": "Fixed expression: 'in Frage'."
+        },
+        {
+          "id": "b1-sb2-4",
+          "word": "im Voraus",
+          "forms": "Feste Wendung",
+          "meaning": "in advance",
+          "example": "Vielen Dank im Voraus für Ihre schnelle Antwort.",
+          "telcTrap": "Frequently tested in closing sentences of Teil 2."
+        },
+        {
+          "id": "b1-sb2-5",
+          "word": "leider",
+          "forms": "Adverb",
+          "meaning": "unfortunately",
+          "example": "Leider kann ich am kommenden Montag nicht am Kurs teilnehmen.",
+          "telcTrap": "Watch capitalization if it starts a sentence."
+        },
+        {
+          "id": "b1-sb2-6",
+          "word": "außerdem",
+          "forms": "Konjunktionaladverb",
+          "meaning": "furthermore / besides",
+          "example": "Außerdem möchte ich wissen, wie hoch die Kursgebühren sind.",
+          "telcTrap": "Requires verb in Position 2."
+        }
+      ]
+    },
+    "hoerverstehen": {
+      "label": "Hörverstehen (Teil 1–3: Opinions, Interviews, Announcements)",
+      "words": [
+        {
+          "id": "b1-hoe-1",
+          "word": "die Durchsage",
+          "plural": "die Durchsagen",
+          "meaning": "public announcement",
+          "example": "Achten Sie am Bahnhof genau auf die Durchsagen am Gleis.",
+          "telcTrap": "Listen for changes: Gleiswechsel, Verspätung, Ausfall."
+        },
+        {
+          "id": "b1-hoe-2",
+          "word": "der Anrufbeantworter",
+          "plural": "die Anrufbeantworter",
+          "meaning": "answering machine / voicemail",
+          "example": "Hinterlassen Sie bitte nach dem Signalton eine Nachricht auf dem Anrufbeantworter.",
+          "telcTrap": "Common in Teil 3 selective listening."
+        },
+        {
+          "id": "b1-hoe-3",
+          "word": "verschieben",
+          "forms": "verschiebt, verschob, hat verschoben",
+          "meaning": "to postpone / reschedule",
+          "example": "Wir müssen den Arzttermin leider auf Donnerstag verschieben.",
+          "telcTrap": "Watch out for self-corrections in audio ('erst Dienstag, nein, doch Donnerstag')."
+        },
+        {
+          "id": "b1-hoe-4",
+          "word": "ausfallen",
+          "forms": "fällt aus, fiel aus, ist ausgefallen",
+          "meaning": "to be canceled",
+          "example": "Wegen eines Sturms fällt der Regionalzug heute aus.",
+          "telcTrap": "Opposite of 'stattfinden'."
+        },
+        {
+          "id": "b1-hoe-5",
+          "word": "die Sprechstunde",
+          "plural": "die Sprechstunden",
+          "meaning": "office / consultation hours",
+          "example": "Die Sprechstunde der Praxis beginnt montags um 8 Uhr.",
+          "telcTrap": "Often includes exception days ('außer mittwochs')."
+        }
+      ]
+    },
+    "schreiben": {
+      "label": "Schriftlicher Ausdruck (1 Email/Letter, 4 Leitpunkte, 30 min)",
+      "words": [
+        {
+          "id": "b1-sch-1",
+          "word": "der Anlass",
+          "plural": "die Anlässe",
+          "meaning": "occasion / reason",
+          "example": "Ich schreibe dir heute aus einem schönen Anlass.",
+          "telcTrap": "State clearly in sentence 1 why you are writing."
+        },
+        {
+          "id": "b1-sch-2",
+          "word": "vorschlagen",
+          "forms": "schlägt vor, schlug vor, hat vorgeschlagen",
+          "meaning": "to suggest / propose",
+          "example": "Ich schlage vor, dass wir uns am Samstag um 15 Uhr treffen.",
+          "telcTrap": "Stronger than repeating 'wollen'."
+        },
+        {
+          "id": "b1-sch-3",
+          "word": "sich entschuldigen für (+ Akk.)",
+          "forms": "Reflexives Verb",
+          "meaning": "to apologize for",
+          "example": "Ich möchte mich herzlich für meine späte Antwort entschuldigen.",
+          "telcTrap": "Use 'bei + Dat.' for the person, 'für + Akk.' for the reason."
+        },
+        {
+          "id": "b1-sch-4",
+          "word": "mitteilen",
+          "forms": "teilt mit, teilte mit, hat mitgeteilt",
+          "meaning": "to inform / let know (semi-formal/formal)",
+          "example": "Könnten Sie mir bitte mitteilen, wann der Kurs beginnt?",
+          "telcTrap": "Great formal upgrade over 'sagen'."
+        }
+      ]
+    },
+    "sprechen": {
+      "label": "Mündliche Prüfung (Teil 1: Intro, Teil 2: Topic, Teil 3: Plan Together)",
+      "words": [
+        {
+          "id": "b1-spr-1",
+          "word": "einverstanden sein",
+          "forms": "Ausdruck",
+          "meaning": "to agree",
+          "example": "Damit bin ich völlig einverstanden!",
+          "telcTrap": "Great for Teil 3 negotiation."
+        },
+        {
+          "id": "b1-spr-2",
+          "word": "übernehmen",
+          "forms": "übernimmt, übernahm, hat übernommen",
+          "meaning": "to take over / handle a task",
+          "example": "Wenn du die Getränke kaufst, übernehme ich das Essen.",
+          "telcTrap": "Shows clear division of tasks in Teil 3."
+        },
+        {
+          "id": "b1-spr-3",
+          "word": "der Eindruck",
+          "plural": "die Eindrücke",
+          "meaning": "impression",
+          "example": "Ich habe den Eindruck, dass heute viele Menschen zu viel am Handy sind.",
+          "telcTrap": "Natural B1 opinion starter for Teil 2."
+        },
+        {
+          "id": "b1-spr-4",
+          "word": "überzeugt sein von (+ Dat.)",
+          "forms": "Ausdruck",
+          "meaning": "to be convinced of",
+          "example": "Ich bin davon überzeugt, dass Sport im Alltag sehr wichtig ist.",
+          "telcTrap": "Raises expression score in Teil 2."
+        }
+      ]
+    }
+  },
+  "templates": {
+    "schreiben": {
+      "format": "1 Email/Brief in 30 Minuten — ALLE 4 Leitpunkte bearbeiten!",
+      "checklist": [
+        "Datum + passende Anrede (Komma -> nächstes Wort KLEIN schreiben!)",
+        "Kurze Einleitung (Anlass / Dank für Nachricht)",
+        "Alle 4 Leitpunkte vollständig beantwortet (je 1–3 Sätze)",
+        "Mindestens 2–3 Nebensätze (weil, dass, obwohl, wenn, um ... zu)",
+        "Passender Schluss + korrekte Grußformel (du vs. Sie konsequent!)"
+      ],
+      "redemittel": {
+        "informell": [
+          "Liebe/r [Name], vielen Dank für deine Nachricht! Ich habe mich sehr darüber gefreut.",
+          "Stell dir vor, ...",
+          "Wie wäre es, wenn wir ...?",
+          "Sag mir bitte bald Bescheid. Liebe Grüße, [Name]"
+        ],
+        "formell": [
+          "Sehr geehrte Damen und Herren, / Sehr geehrte Frau [Name],",
+          "ich schreibe Ihnen, weil ich mich für ... interessiere.",
+          "Könnten Sie mir bitte mitteilen, ob ...?",
+          "Vielen Dank im Voraus für Ihre Hilfe. Mit freundlichen Grüßen, [Vor- und Nachname]"
+        ]
+      }
+    },
+    "sprechen": {
+      "teil1": {
+        "title": "Teil 1: Kontaktaufnahme (15 Punkte)",
+        "phrases": [
+          "Hallo, ich heiße ... und komme aus ... Seit ... wohne ich in ...",
+          "Darf ich dich fragen, wie lange du schon Deutsch lernst?",
+          "Was machst du gern in deiner Freizeit?"
+        ]
+      },
+      "teil2": {
+        "title": "Teil 2: Gespräch über ein Thema (30 Punkte)",
+        "phrases": [
+          "Auf meinem Blatt erzählt eine Person, dass ...",
+          "Wie ist das bei deiner Person? Was meint sie dazu?",
+          "In meinem Heimatland ist das ähnlich / ganz anders, weil ...",
+          "Meiner Meinung nach ... / Wie siehst du das?"
+        ]
+      },
+      "teil3": {
+        "title": "Teil 3: Gemeinsam etwas planen (30 Punkte)",
+        "phrases": [
+          "Wir müssen ja gemeinsam ... organisieren. Wann hast du Zeit?",
+          "Ich würde vorschlagen, dass wir ... Was hältst du davon?",
+          "Das ist eine gute Idee, aber vielleicht wäre es besser, wenn ...",
+          "Also fassen wir zusammen: Du kümmerst dich um ... und ich übernehme ..."
+        ]
+      }
+    }
+  },
+  "sampleModelTest": {
+    "id": "telc-b1-mini-01",
+    "title": "telc Deutsch B1 — Starter Modelltest (Offline Ready)",
+    "sprachbausteineTeil1": {
+      "instruction": "Lesen Sie den folgenden Text und kreuzen Sie für jede Lücke die richtige Lösung (a, b oder c) an.",
+      "text": "Liebe Sarah,\n\nvielen Dank für deine E-Mail! Ich habe mich sehr [1] gefreut, wieder von dir zu hören. Tut mir leid, [2] ich erst heute antworte, aber in der letzten Woche hatte ich extrem viel Stress an der Universität.\n\nDu hast gefragt, [3] ich am kommenden Samstag Zeit für einen Ausflug an den See habe. Eigentlich muss ich für meine Prüfung lernen, [4] möchte ich dich unbedingt wiedersehen! [5] ich letztes Jahr in München war, hatten wir leider viel zu wenig Zeit zum Reden.\n\nIch schlage vor, dass wir schon um 9 Uhr losfahren, [6] wir noch einen guten Platz am Wasser finden.",
+      "questions": [
+        {
+          "gap": 1,
+          "options": {
+            "a": "darüber",
+            "b": "dafür",
+            "c": "damit"
+          },
+          "answer": "a",
+          "explanation": "'sich freuen über' (past/present event) -> Pronominaladverb 'darüber'."
+        },
+        {
+          "gap": 2,
+          "options": {
+            "a": "weil",
+            "b": "dass",
+            "c": "ob"
+          },
+          "answer": "b",
+          "explanation": "'Es tut mir leid, dass ...' introduces the factual clause."
+        },
+        {
+          "gap": 3,
+          "options": {
+            "a": "wenn",
+            "b": "dass",
+            "c": "ob"
+          },
+          "answer": "c",
+          "explanation": "Indirect yes/no question after 'fragen' always requires 'ob'."
+        },
+        {
+          "gap": 4,
+          "options": {
+            "a": "obwohl",
+            "b": "trotzdem",
+            "c": "weil"
+          },
+          "answer": "b",
+          "explanation": "Verb 'möchte' is in Position 2 -> requires Konjunktionaladverb 'trotzdem'."
+        },
+        {
+          "gap": 5,
+          "options": {
+            "a": "Wenn",
+            "b": "Als",
+            "c": "Seit"
+          },
+          "answer": "b",
+          "explanation": "Single completed event in the past ('letztes Jahr') -> 'Als'."
+        },
+        {
+          "gap": 6,
+          "options": {
+            "a": "damit",
+            "b": "um",
+            "c": "denn"
+          },
+          "answer": "a",
+          "explanation": "Full clause with conjugated verb 'finden' at the end -> 'damit'."
+        }
+      ]
+    },
+    "sprachbausteineTeil2": {
+      "instruction": "Lesen Sie den Text und wählen Sie für jede Lücke das passende Wort aus der Wortliste (jedes Wort nur einmal).",
+      "wordBank": [
+        "AUSSERDEM",
+        "BESCHEID",
+        "DESHALB",
+        "EIGENTLICH",
+        "GEBÜHR",
+        "IM VORAUS",
+        "IN FRAGE",
+        "LEIDER",
+        "MITTEILEN",
+        "TROTZDEM"
+      ],
+      "text": "Sehr geehrte Damen und Herren,\n\nich interessiere mich für Ihren Deutsch-Abendkurs auf Niveau B1. Da ich tagsüber studiere, kommt für mich nur ein Kurs nach 18 Uhr [1].\n\n[2] kann ich auf Ihrer Website nicht finden, wie hoch die monatliche [3] ist. [4] würde ich gerne wissen, ob das Lehrbuch schon im Preis enthalten ist.\n\nKönnten Sie mir bitte kurz [5] geben, ob noch Plätze frei sind? Vielen Dank [6]!\n\nMit freundlichen Grüßen\nAbin Antony",
+      "answers": {
+        "1": {
+          "word": "IN FRAGE",
+          "explanation": "Fixed collocation: 'in Frage kommen'."
+        },
+        "2": {
+          "word": "LEIDER",
+          "explanation": "Fits Position 1 with inverted verb 'kann ich'."
+        },
+        "3": {
+          "word": "GEBÜHR",
+          "explanation": "Feminine singular noun matching 'die monatliche'."
+        },
+        "4": {
+          "word": "AUSSERDEM",
+          "explanation": "Adds a second question with verb 'würde' in Position 2."
+        },
+        "5": {
+          "word": "BESCHEID",
+          "explanation": "Fixed collocation: 'Bescheid geben'."
+        },
+        "6": {
+          "word": "IM VORAUS",
+          "explanation": "Standard formal closing: 'Vielen Dank im Voraus'."
+        }
+      }
+    },
+    "schreibenTask": {
+      "timeMinutes": 30,
+      "prompt": "Ihr Bekannter Lukas möchte nächsten Monat in Ihre Stadt ziehen und bittet Sie in einer E-Mail um Tipps zur Wohnungssuche. Schreiben Sie eine Antwort und behandeln Sie alle vier Leitpunkte:",
+      "leitpunkte": [
+        "Reagieren Sie auf seine Nachricht und zeigen Sie Freude über den Umzug.",
+        "Geben Sie Tipps, wo man in Ihrer Stadt gut nach einer Wohnung suchen kann.",
+        "Erklären Sie, welche Stadtteile empfehlenswert sind und warum.",
+        "Bieten Sie Ihre Hilfe beim Umzug oder bei Besichtigungen an."
+      ]
+    }
+  }
+}
