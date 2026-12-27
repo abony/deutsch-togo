@@ -30,12 +30,14 @@ const WritingPage = lazy(() => import('./features/writing/WritingPage'))
 const SpeakingPage = lazy(() => import('./features/speaking/SpeakingPage'))
 const AiTutorPage = lazy(() => import('./features/tutor/AiTutorPage'))
 const MiniTestPage = lazy(() => import('./features/testing/MiniTestPage'))
+const TelcPrepPage = lazy(() => import('./features/telc/TelcPrepPage'))
 const FriendsRoomPage = lazy(() => import('./features/friends/FriendsRoomPage'))
 const SharePackButton = lazy(() => import('./features/sharing/SharePackButton'))
 const PackImportPage = lazy(() => import('./features/sharing/PackImportPage'))
 
 type Theme = 'light' | 'warm' | 'dark'
 type Level = 'A1' | 'A2' | 'B1' | 'B2'
+type TelcLevel = 'B1' | 'B2'
 type Profile = {
   display_name?: string | null
   current_level?: Level | null
@@ -155,6 +157,7 @@ const studyModules = [
 const navigation: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, group: 'main' },
   { label: 'Wortschatz', icon: BookOpen, group: 'practice' },
+  { label: 'telc Modelltest', icon: ClipboardList, group: 'practice' },
   { label: 'Hören', icon: Headphones, group: 'practice' },
   { label: 'Lesen', icon: BookOpen, group: 'practice' },
   { label: 'Schreiben', icon: PenLine, group: 'practice' },
@@ -167,6 +170,14 @@ const navigation: NavItem[] = [
 function getStoredTheme(): Theme {
   const savedTheme = localStorage.getItem('deutsch-studio-theme')
   return savedTheme === 'warm' || savedTheme === 'dark' ? savedTheme : 'light'
+}
+
+function getStoredTelcLevel(): TelcLevel {
+  try {
+    return localStorage.getItem('deutsch-togo-telc-level') === 'B2' ? 'B2' : 'B1'
+  } catch {
+    return 'B1'
+  }
 }
 
 function getStoredActivePage(): string {
@@ -379,6 +390,7 @@ function getPackIdFromPath(): string | null {
 
 function App() {
   const [theme, setTheme] = useState<Theme>(getStoredTheme)
+  const [telcLevel, setTelcLevel] = useState<TelcLevel>(getStoredTelcLevel)
   const [user, setUser] = useState<User | null>(null)
   const userIdRef = useRef<string | null>(null)
   const targetLevelRequest = useRef(0)
@@ -416,6 +428,14 @@ function App() {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('deutsch-studio-theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('deutsch-togo-telc-level', telcLevel)
+    } catch (reason) {
+      console.warn('telc exam level could not be saved to local storage.', reason)
+    }
+  }, [telcLevel])
 
   useEffect(() => {
     try {
@@ -884,6 +904,19 @@ function App() {
         <header className="topbar">
           <div className="breadcrumb">Deutsch ToGo <ChevronRight size={13} /> <strong>{activePage}</strong></div>
           <div className="top-actions">
+            <div className="telc-level-switch" role="group" aria-label="telc Prüfungsniveau">
+              {(['B1', 'B2'] as const).map((level) => (
+                <button
+                  type="button"
+                  key={level}
+                  className={telcLevel === level ? 'active' : ''}
+                  aria-pressed={telcLevel === level}
+                  onClick={() => setTelcLevel(level)}
+                >
+                  telc {level}
+                </button>
+              ))}
+            </div>
             <select
               className="level-select"
               value={targetLevel}
@@ -977,6 +1010,14 @@ function App() {
               onWordLookup={recordWordLookup}
               onError={setError}
               onActivity={addActivity}
+            />
+          ) : activePage === 'telc Modelltest' ? (
+            <TelcPrepPage
+              key={`${user.id}-${telcLevel}`}
+              client={supabase}
+              userId={user.id}
+              level={telcLevel}
+              onError={setError}
             />
           ) : activePage === 'Hören' ? (
             <ListeningPage key={`${user.id}-${targetLevel}`} client={supabase} userId={user.id} targetLevel={targetLevel} onError={setError} onActivity={addActivity} />
